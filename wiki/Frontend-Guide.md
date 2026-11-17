@@ -173,3 +173,16 @@ The `infyexchange:spa-headers` plugin (build only) writes `_headers` after bundl
 - The phone field appears in the listing form, the need form and the enquiry box only while `user.phone` is empty; after a successful post `refreshUser()` hides it for good.
 - `AuthContext` adds `refreshUser()` and `replaceToken(token)` (a password change answers with a new token).
 - SEO: `public/robots.txt`, `public/sitemap.xml` (static pages only), meta and Open Graph tags in `index.html`, and `X-Robots-Tag: noindex` for listing detail and account pages, generated into `dist/_headers`. Not verified: that a `_headers` path rule applies to routes served through the SPA fallback; check after deploy.
+
+## Categories and the browsing screens
+
+- `utils/categories.js` is the only source of categories on the site: a store that starts with the built-in nine, is replaced by `GET /categories` (loaded once in `App.jsx`), and exposes `useCategories()`, `categoryLabel`, `categoryPath`, `iconOf` (a line-icon element), `suggestCategories`, `searchCategories`, `popularCategories`, `recentCategories` (this device). `utils/categoryIcons.js` maps the icon keys to `lucide-react` components; **never use emoji for categories**.
+- `components/CategoryPicker.jsx`: `CategoryPicker` (the posting form field with title-based suggestion chips) and `CategorySheet` (the searchable list, also used by the admin to move a listing). `components/CategoryChips.jsx`: the main and sub rows of chips plus the shared `Chip`. `components/FilterBar.jsx`: search, category chips, quick filters and sort for the listings page; the address bar holds the state. The needs page uses the same chips.
+- No native `<select>` on member screens (choices up to six are `ChoiceGroup` chips). Admin tools keep selects.
+- `pages/AdminCategories.jsx`: the Categories tab (search, add, edit, icon grid, reorder, hide, merge).
+
+## Offers, reports, your data
+
+- `components/OfferSheet.jsx`: the "I have this" panel (pick one of your available listings, optional message). `NeedCard` takes a `footer` for that button. `pages/AccountPages.jsx` adds an Offers panel to the Enquiries page and a Delete button (with a reason panel) to My needs. `ReportListing` (in `MarketplacePages.jsx`) is the quiet report link on a listing page; `pages/AdminListingReports.jsx` lists reports in Admin → Reports.
+- `pages/ProfileSettings.jsx` `DataCard`: download your data and delete your account. The log-out after deleting happens when the card unmounts, so the person lands on the home page.
+- Profile photos now also show in the chat header, enquiry rows and need cards (`Avatar`).

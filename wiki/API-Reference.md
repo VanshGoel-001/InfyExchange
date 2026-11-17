@@ -26,7 +26,7 @@ Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json` – **availabl
 | --- | --- |
 | `UserRole` | `SE`, `DSE`, `SP_L1`, `SP_L2` |
 | `ListingType` | `SELL`, `RENT`, `LEND`, `GIVEAWAY` |
-| `ListingCategory` (also used by needs) | `BADMINTON`, `TABLE_TENNIS`, `POOL_SNOOKER`, `SQUASH`, `TENNIS`, `CRICKET`, `FOOTBALL`, `BASKETBALL`, `OTHER` |
+| `ListingCategory` (**legacy**: the old fixed list, still written to the old enum columns and accepted from older clients) | `BADMINTON`, `TABLE_TENNIS`, `POOL_SNOOKER`, `SQUASH`, `TENNIS`, `CRICKET`, `FOOTBALL`, `BASKETBALL`, `OTHER` |
 | `ItemCondition` | `NEW`, `LIKE_NEW`, `GOOD`, `FAIR`, `POOR` |
 | `ListingStatus` | `ACTIVE` (shown as **Available**), `SOLD`, `RENTED` (shown as **Lent out**), `UNAVAILABLE` (admin only) |
 | `InterestStatus` | `PENDING` (**Pending**), `ACCEPTED` (**Chatting**), `REJECTED` (**Declined**), `CLOSED` (**Closed**). The stored names are unchanged for backward compatibility; the SPA maps them to words in `src/utils/labels.js` |
@@ -392,6 +392,22 @@ Emails the provider refused are stored (already rendered) until an admin decides
 - Unresolved rows are removed by the daily cleanup after 30 days (they hold an address and a message body).
 
 ### Audit log
+
+**Your data, reports and offers (revision `m9d7b4e18a63`).**
+
+- `GET /users/me/export` (login, rate-limited): the member's own data as a JSON attachment (profile, phone history, listings, needs, enquiries sent, a count-free list of enquiries received, and the messages they wrote). Never another member's name, email, phone or words.
+- `DELETE /users/me` `{password}` (or `{code}` for an account with no password): deletes the account and everything of the member's. `422` for a wrong password or code; `409` for the only remaining admin. `POST /users/me/delete-code` emails the 6-digit code (`400` if the account has a password, `429` within a minute of the last code).
+- `POST /listings/{id}/report` `{reason}` (confirmed email): `400` for your own listing, `409` while you already have an open report on it. Admin: `GET /admin/listing-reports?status=` (open first) and `PATCH /admin/listing-reports/{id}` `{action: "resolve"|"dismiss", note?}`; `GET /admin/stats` adds `open_listing_reports`.
+- `POST /needs/{id}/offers` `{listing_id, message?}`: offer one of your own available listings for someone else's active need (`409` if already offered, `403` if blocked). `GET /offers/received` and `GET /offers/sent`. `PATCH /offers/{id}/accept` and `/decline`, only by the need's owner: accepting opens an accepted enquiry on the offered listing (reusing an earlier one by the same person) with the need's owner as the interested person, so chat and the contact reveal work as usual. Offers carry no contact details. Notification kinds `offer_received`, `offer_accepted`, `offer_declined`.
+
+**Categories (revision `k7b5f2c96e41`).**
+
+- `GET /api/categories` (public, `Cache-Control: public, max-age=120`): the tree of active main categories, each `{slug, label, icon, listing_count, children: [{slug, label, icon, applies_to, keywords[], listing_count}]}`. `listing_count` counts available listings and is cached for a minute.
+- `category` on listings and needs is now a **subcategory slug**. Creating: it must exist, be active, be a subcategory and apply to that kind (a need-only category such as `late-night-snacks` is refused on a listing), else `422 "category: Choose a category from the list"`. The old codes (`BADMINTON`, ...) are still accepted and map to their subcategory. Responses return the slug.
+- `?category=` on listings and needs: a subcategory matches itself, a **main category matches everything under it**, an old code still works, an unknown value is `422`.
+- Admin: `GET /admin/categories` (all, hidden included, with listing and need counts), `POST /admin/categories` `{label, parent_id?, icon?, keywords?, applies_to?}`, `PATCH /admin/categories/{id}` `{label?, icon?, keywords?, applies_to?, is_active?, parent_id?, move?: "up"|"down"}` (the slug never changes; only a subcategory moves, and only under a main category), `POST /admin/categories/{id}/merge` `{into_id}` (moves its listings and needs, then hides it), `PATCH /admin/listings/{id}/category` and `PATCH /admin/needs/{id}/category` `{category}`. Every change is logged.
+
+**Search (revision `l8c6a3d07f52`).** `GET /listings?search=&sort=relevance|newest|price_asc|price_desc`. Every typed word (at most 8, 40 characters each) must match. **Ranked** (PostgreSQL with `pg_trgm` and `search_vector`): prefix match in the weighted text, or similarity to the title or brand of at least 0.5 for words of 4 or more letters (so "yonx" finds "Yonex"), or a category keyword; singular and plural both match; ordered by text rank, title and brand similarity, a category bonus and a small recency term. **Basic** (SQLite, or no extension): case-insensitive contains on title, description, brand and place, plus category keywords, newest first. `sort` defaults to `relevance` with a search and `newest` without; `relevance` in basic mode is newest. An unknown `sort` is `422`. If the ranked query ever fails the endpoint answers with basic search. Needs and admin searches use the escaped basic matching (needs: title, description, place).
 
 **Accounts (revision `j6a4e1b85d39`).**
 

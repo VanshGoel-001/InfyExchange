@@ -1104,3 +1104,22 @@ Added after section 17, from requirements stated by the product owner in convers
 - A real Chrome (Playwright) against a scratch backend: registration with `+91 98765 xxxxx`, a 15-digit phone refused on the client, the whole enquiry-to-close flow with two users, bell badge and polling without reload, price edit, mark returned, admin Reports and Failed emails tabs, and the chat at 390 px width. 25 checks, no console errors, no failed requests. Two UI races found this way (a notice appearing before the screen refreshed) were fixed.
 
 **Known gaps found while testing.** Three migration tests open a real connection to whatever `backend/.env` names (see Known Limitations). The first end-to-end attempt hit another developer server on port 8000 and left a test user in the local dev database, since removed.
+
+
+## 18. Additions since section 17 (not written out test by test)
+
+The suite now has **1131 tests** (about 11 minutes on SQLite; the last full run: 1130 passed and one expectation updated afterwards, see below). New and changed files, with their ID ranges. The docstring of each test carries its ID, AC and kind, as before; the per-test tables of sections 7 to 10 were not extended.
+
+| File | IDs | What it covers |
+| --- | --- | --- |
+| `test_api_idempotency.py` | TC-API-IDM-001..051 | Idempotency keys on posting, enquiring and chatting; key rules; the CORS header; cleanup |
+| `test_api_removals.py` | TC-API-REM-001..042 | Removal record, owner and admin reasons, expiry, the admin Removed list, side effects, login of a deactivated member |
+| `test_api_accounts.py` | TC-API-ACC-001..091 | Phone without sign-up, inline phone and its two changes, email codes, password reset and change, last seen, avatars, deactivation removes the photo |
+| `test_api_search_review_digest.py` | TC-API-SRC / EXP / EML-MEM / SVC-DIG | Basic search, never-expire listings and the admin review list, member emails, the daily digest and unsubscribe |
+| `test_api_categories.py` | TC-API-CAT-001..066, TC-SVC-CAT-001 | The category seed (no kitchen), the public tree, posting rules, filters, admin editing and merging, keywords, sort, the ranked query compiled for PostgreSQL, the backfill migration |
+| `test_api_account_data.py` | TC-API-DAT-001..017 | The downloadable copy (nothing of other members) and account deletion |
+| `test_api_reports_offers.py` | TC-API-RPT-001..014, TC-API-OFR-001..011, TC-EML-OFR-001 | Reporting a listing and admin decisions; offers against needs, acceptance opening a chat, contact details staying hidden |
+
+Changed older tests: the Google gate tests (no profile gate now), listing and need expiry (listings never expire), the cleanup tests, the single-email enquiry test (now one email to the owner plus the admin alert), the category assertions (slugs), and the admin stats counters (`open_listing_reports`).
+
+**Not covered by the automated suite (checked by hand, by design):** the ranked PostgreSQL search runs only on PostgreSQL, so the suite compiles its SQL but does not execute it. It was run on a scratch PostgreSQL 17 database (typos, plurals, partial words, ranking, sort, the fallback when an index is dropped, the migrations up, down and up) and account deletion was run there with foreign keys enforced. Browser checks of every new screen (desktop and phone width) were run against a throwaway API; they are scripts outside the repository.

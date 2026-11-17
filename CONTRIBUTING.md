@@ -1,7 +1,10 @@
 # Contributing to InfyExchange
 
-Thanks for wanting to help. InfyExchange is live and used by real people, so changes are kept small,
-tested and easy to review.
+InfyExchange is a live community project and **not open source: all rights are reserved**, and there is no
+licence for reuse. Contributions are **by invitation**. If you were invited (or you want to propose something),
+open an issue first and say what you have in mind.
+
+It is live and used by real people, so changes are kept small, tested and easy to review.
 
 ## Before you start
 

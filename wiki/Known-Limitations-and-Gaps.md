@@ -6,7 +6,7 @@ Findings from reading the code and docs for this wiki. Each item is marked **Ver
 
 | Limitation | Detail |
 | --- | --- |
-| No account deletion | Password change and reset exist. Name and email are fixed; the phone can be changed twice |
+| Name and email are fixed | Password change, reset, phone changes, photo and account deletion exist. Email and name cannot be changed (delete and re-register) |
 | Phone numbers are not verified | The email is confirmed with a code before posting; the phone is collected but never checked, so someone can hold a number they do not own (only an admin database edit frees it) |
 | Needs have no response workflow | Need cards are display-only (the non-functional "I can help" button was removed). The API has no endpoint for responding to a need, and contact details are only ever revealed for accepted listing enquiries. The UI points helpers to "post it as an item" |
 | Needs cannot be edited or deleted from the UI | The API has `DELETE /needs/{id}`, but `api.js` has no wrapper and **My requests** is read-only. `FULFILLED`/`CLOSED` statuses are unreachable |
@@ -64,3 +64,24 @@ Findings from reading the code and docs for this wiki. Each item is marked **Ver
 6. Run cleanup as a scheduled job.
 7. Enforce the SPA CSP after burn-in; consider HttpOnly-cookie sessions or shorter-lived tokens with refresh.
 8. Fix the remaining doc gap above and add tests for the gaps.
+
+## Categories and search (added)
+
+| Item | Detail |
+| --- | --- |
+| Old enum columns are still written | `listings.category` and `needs.category` stay for the previous release during a rollout; a later, separate release drops them and the `listingcategory` type |
+| Old listings were mapped by code | An old BADMINTON listing went to "Badminton rackets" even if it is shuttlecocks. Admins correct single listings; owners cannot |
+| Counts are cached for a minute | The number next to a shelf can lag a posted listing by up to 60 seconds in each process |
+| Ranked search needs PostgreSQL features | Without `pg_trgm` (or if the migration was refused) the basic search is used. Weights and the 0.5 similarity threshold are a first guess and need tuning on real listings. No Hindi or Hinglish handling |
+| The automated tests do not run ranked search | They run on SQLite. The ranked query is compiled to SQL in tests and was checked by hand on a scratch PostgreSQL database |
+| Kitchen goods are only a notice | There is no automatic check; reports and admins handle breaches |
+
+## Offers, reports and account deletion (added)
+
+| Item | Detail |
+| --- | --- |
+| Offers cannot be withdrawn | An offerer cannot cancel a pending offer (it disappears with the listing or the need) |
+| Listing reports have no reporter notification | Reporters are not told how their report was decided |
+| Reports are not rate-limited per listing | A listing can collect many reports from different members; admins see them individually |
+| Account deletion is immediate | There is no grace period or undo. Chat messages the member wrote are deleted along with the conversation, which also removes them for the other person |
+| Orphaned Cloudinary files | If Cloudinary is down during deletion the account is still deleted and the files are logged for clean-up |

@@ -1,6 +1,6 @@
 # Data Model
 
-Sixteen tables, all defined with SQLAlchemy 2 declarative models in `backend/app/models/`. Revisions: `ee1edd3df3f3` initial schema (2026-10-19) → `b7c41d9e5a20` Google sign-in → `c3a8f1d27b64` enquiry deal flow, chat, notifications, blocks, reports → `d5b2e9a14c70` failed emails → `e7a3c1d94b52` pickup areas → `f2c9a6b17d34` notification actor, listing title and detail → `h4e2c9f63b17` notification expiry → `i5f3d0a74c28` idempotency keys and removal record → `j6a4e1b85d39` accounts (phone history, email codes, digest, avatars) and listing brand.
+Nineteen tables, all defined with SQLAlchemy 2 declarative models in `backend/app/models/`. Revisions: `ee1edd3df3f3` initial schema (2026-10-19) → `b7c41d9e5a20` Google sign-in → `c3a8f1d27b64` enquiry deal flow, chat, notifications, blocks, reports → `d5b2e9a14c70` failed emails → `e7a3c1d94b52` pickup areas → `f2c9a6b17d34` notification actor, listing title and detail → `h4e2c9f63b17` notification expiry → `i5f3d0a74c28` idempotency keys and removal record → `j6a4e1b85d39` accounts (phone history, email codes, digest, avatars) and listing brand → `k7b5f2c96e41` categories → `l8c6a3d07f52` ranked search → `m9d7b4e18a63` listing reports and need offers.
 
 ## Entity-relationship diagram
 
@@ -187,6 +187,17 @@ Mirror of listings for requests: `user_id`, `title`, `category` (shares the `lis
 ### `idempotency_keys`
 One row per remembered write: `user_id` (FK, cascade), `key` (16-64 chars), `scope` (`listing.create`, `need.create`, `interest.create:<listing id>`, `message.send:<enquiry id>`), `resource_id` (what the first attempt created; empty only while it is still running), `created_at`. Unique on (`user_id`, `key`). Rows are claimed and completed in the same transaction as the write; the daily cleanup deletes rows older than `IDEMPOTENCY_KEY_HOURS` (24).
 
+### `categories`
+A two-level tree: `id`, `slug` (unique, kebab-case, never changes: it is in links and removal records), `label`, `icon` (a key from the fixed set of line icons in `src/utils/categoryIcons.js`), `parent_id` (empty for a main category), `applies_to` (`BOTH`, `LISTING`, `NEED`), `keywords` (comma-separated; feed search and the posting form's suggestions), `sort_order`, `is_active`, `created_at`. Listings and needs belong to a **subcategory** (one with a parent). Seeded by migration `k7b5f2c96e41` from `app/utils/category_seed.py` (7 main categories, about 106 subcategories); there is no kitchen category (not allowed on campus) and "Late-night snacks" applies to needs only. A category in use is hidden or merged, never deleted.
+
+`listings.category_slug` and `needs.category_slug` hold the subcategory. The old `category` enum columns stay and are still written (the legacy value of the subcategory, `OTHER` for new ones) so the previous release keeps working during a rollout; a later release drops them and the `listingcategory` type.
+
+### `listing_reports`
+A member's report that a listing breaks the rules: `listing_id` (set null if the listing is removed), `listing_title` (a copy, so the report still reads after removal), `reporter_id` (cascade), `reason` (up to 500), `status` (`OPEN`, `RESOLVED`, `DISMISSED`), `note` (what the admin did or why it was dismissed), `resolved_by_id`, `resolved_at`, `created_at`. One open report per member per listing. Separate from `reports`, which are reports about a person in a chat.
+
+### `need_offers`
+Someone offering one of their own listings to the person who posted a need: `need_id`, `listing_id`, `offerer_id` (all cascade), `message` (up to 300), `status` (`PENDING`, `ACCEPTED`, `DECLINED`), `interest_id` (the enquiry opened on acceptance, set null if it goes), `created_at`, `decided_at`. Unique on (`need_id`, `listing_id`). Deleted with the need or the listing (in code too, for SQLite).
+
 ### `phone_history`
 One row per phone number saved or changed: `user_id` (FK, cascade), `old_phone` (empty for the first number), `new_phone`, `changed_at`. Lets an admin trace a disputed number; numbers are never verified.
 
@@ -265,6 +276,9 @@ All timestamps are **naive UTC** values created with `datetime.utcnow()` and sto
 - Startup migration (`services/migration.py`) passes a live connection to Alembic via `config.attributes["connection"]` after taking a **PostgreSQL transaction-level advisory lock** (`pg_advisory_xact_lock(74193820416)`). Concurrent Cloud Run instances therefore serialise their `upgrade head`.
 - `d5b2e9a14c70` (failed emails) is deliberately separate from `c3a8f1d27b64` so the one table added for email is easy to review on its own. `c3a8f1d27b64` also backfills `last_activity_at = now` for enquiries that were already `ACCEPTED`, so their first inactivity reminder comes 48 hours after the deploy, not at once.
 - `e7a3c1d94b52` (pickup areas) adds the table, two nullable listing columns and the seed rows, and converts existing locations: `ECC87` / `ECC 92` become area ECC with that block; text that matches no area becomes `Other` and the original wording is dropped (by decision). It was run on SQLite only (including a test with old-style rows); run it on a Neon branch before relying on it.
+- `m9d7b4e18a63` (reports, offers) only adds two tables the previous release never touches. Run on a scratch PostgreSQL database (up, down and up) and SQLite.
+- `l8c6a3d07f52` (ranked search) is PostgreSQL only and **tolerant**: it creates the `pg_trgm` extension, a stored generated `listings.search_vector` (title and brand weight A, place C, description D) and two indexes inside a savepoint; if the database refuses, it logs a warning and skips, and basic search stays in use. Run on a scratch PostgreSQL database: up, down and up all work.
+- `k7b5f2c96e41` (categories) adds the table, seeds it, adds nullable `category_slug` columns and backfills them from the enum (BADMINTON to `badminton-rackets`, and so on). Additive. Run on a scratch PostgreSQL database and SQLite.
 - `j6a4e1b85d39` (accounts) only adds nullable or defaulted columns and two new tables, and marks existing members' emails as confirmed. Tested on SQLite only; try it on a Neon branch first.
 - `i5f3d0a74c28` (idempotency keys, removals) only creates two new tables the previous release never touches. Tested on SQLite only; try it on a Neon branch first.
 - `f2c9a6b17d34` (notification fields) only adds three nullable columns and a foreign key. `h4e2c9f63b17` (notification expiry) adds `expires_at` with a database default of now + 30 days, so rows the previous release inserts still get one, and sets every existing row to `created_at + 30 days`: notifications older than 30 days (including any old test rows) disappear from the bell as soon as it runs. Both were run on SQLite only; try them on a Neon branch first.
