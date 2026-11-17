@@ -12,6 +12,8 @@ from app.models.user_block import UserBlock
 from app.models.audit_log import AuditLog
 from app.models.idempotency_key import IdempotencyKey
 from app.models.removal import Removal
+from app.models.phone_history import PhoneHistory
+from app.models.email_code import EmailCode
 
 __all__ = [
     "User",
@@ -28,4 +30,6 @@ __all__ = [
     "AuditLog",
     "IdempotencyKey",
     "Removal",
+    "PhoneHistory",
+    "EmailCode",
 ]

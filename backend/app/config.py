@@ -19,7 +19,10 @@ class Settings(BaseSettings):
     cloudinary_api_key: str
     cloudinary_api_secret: str
 
+    # Listings never expire on their own. After this many days one shows in the admin's "due for review" list.
     listing_expiry_days: int = 30
+    # Needs do expire: they stop showing and the daily cleanup deletes them.
+    need_expiry_days: int = 30
     max_images_per_listing: int = 5
     max_image_size_mb: int = 5
     # Uploads are shrunk to max_image_width and rejected below min_image_width (pixels).
@@ -57,6 +60,18 @@ class Settings(BaseSettings):
     sender_email: str = ""
     # Receives an alert for every enquiry.
     admin_email: str = ""
+    # The site's address (https://...), used for links in emails. Empty: emails carry no links.
+    frontend_base_url: str = ""
+
+    # New accounts confirm their address with an emailed code before posting or enquiring.
+    # Turn off if email delivery breaks, so members are not locked out.
+    require_email_verification: bool = True
+    email_code_minutes: int = 10
+
+    # Daily "new listings" email. Off until switched on; only members seen in the last digest_active_days get it.
+    digest_enabled: bool = False
+    digest_active_days: int = 30
+    digest_max_recipients: int = 200
 
     # --- Enquiry timing ---
     pending_enquiry_expiry_days: int = 7

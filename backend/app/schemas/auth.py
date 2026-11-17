@@ -8,6 +8,15 @@ from app.utils.names import is_valid_name
 from app.utils.phone import validate_indian_mobile
 
 
+def check_password_strength(value: str) -> str:
+    """Require at least one letter and one digit alongside the length rule."""
+    if not re.search(r"[A-Za-z]", value) or not re.search(r"\d", value):
+        raise ValueError(
+            "Password must contain at least one letter and one number"
+        )
+    return value
+
+
 class RegisterRequest(BaseModel):
     name: str = Field(min_length=2, max_length=100)
 
@@ -20,8 +29,8 @@ class RegisterRequest(BaseModel):
 
     email: EmailStr
 
-    # Accepts "+91 98765 43210" and friends; stored as the bare 10-digit number.
-    phone: str = Field(max_length=25)
+    # No longer asked at sign-up (it is collected with the first post or enquiry); still accepted from older clients.
+    phone: str | None = Field(default=None, max_length=25)
 
     password: str = Field(
         min_length=8,
@@ -34,18 +43,13 @@ class RegisterRequest(BaseModel):
 
     @field_validator("phone")
     @classmethod
-    def phone_is_indian_mobile(cls, value: str) -> str:
-        return validate_indian_mobile(value)
+    def phone_is_indian_mobile(cls, value: str | None) -> str | None:
+        return validate_indian_mobile(value) if value else None
 
     @field_validator("password")
     @classmethod
     def password_strength(cls, value: str) -> str:
-        """Require at least one letter and one digit alongside the length rule."""
-        if not re.search(r"[A-Za-z]", value) or not re.search(r"\d", value):
-            raise ValueError(
-                "Password must contain at least one letter and one number"
-            )
-        return value
+        return check_password_strength(value)
 
 
 class LoginRequest(BaseModel):
@@ -62,3 +66,28 @@ class GoogleLoginRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class EmailCodeRequest(BaseModel):
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^[0-9]{6}$")
+    new_password: str = Field(min_length=8, max_length=100)
+
+    _strength = field_validator("new_password")(check_password_strength)
+
+
+class PasswordChange(BaseModel):
+    """Set a first password (Google accounts) or change one (the current password is then required)."""
+
+    current_password: str | None = Field(default=None, max_length=100)
+    new_password: str = Field(min_length=8, max_length=100)
+
+    _strength = field_validator("new_password")(check_password_strength)

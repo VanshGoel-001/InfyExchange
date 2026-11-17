@@ -188,3 +188,18 @@ poll_limiter = InMemoryRateLimiter(
     _window,
     name="poll",
 )
+
+
+# Emailed codes (confirming an address, resetting a password), per client IP.
+code_limiter = InMemoryRateLimiter(
+    max_requests=settings.rate_limit_login,
+    window_seconds=_window,
+    name="code",
+)
+
+# How many reset emails one address can be sent: stops the form being used to flood someone's inbox.
+reset_account_limiter = InMemoryRateLimiter(
+    max_requests=3,
+    window_seconds=3600,
+    name="reset_account",
+)

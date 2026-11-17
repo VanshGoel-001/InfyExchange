@@ -6,12 +6,13 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies import get_complete_user, get_current_user
+from app.dependencies import get_current_user, require_verified_email
 from app.models.need import Need
 from app.models.user import User
 from app.schemas.need import NeedCreate, NeedResponse
 from app.schemas.removal import OwnerRemoval
 from app.services import idempotency
+from app.services.phone import require_phone
 from app.services.removals import record_need_removal
 from app.services.rate_limit import (
     client_key,
@@ -51,6 +52,11 @@ def _serialize_need(need: Need) -> dict:
             if need.user is not None
             else None
         ),
+        "user_avatar_url": (
+            need.user.avatar_url
+            if need.user is not None
+            else None
+        ),
     }
 
 
@@ -62,7 +68,7 @@ def _serialize_need(need: Need) -> dict:
 def create_need(
     data: NeedCreate,
     request: Request,
-    current_user: User = Depends(get_complete_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
 
@@ -80,6 +86,9 @@ def create_need(
         client_key(request, "create-need"),
         "Too many needs created. Please try again later.",
     )
+
+    require_verified_email(current_user)
+    require_phone(db, current_user, data.phone)
 
     now = datetime.utcnow()
 
@@ -117,7 +126,7 @@ def create_need(
         status=NeedStatus.ACTIVE,
         created_at=now,
         expires_at=now + timedelta(
-            days=settings.listing_expiry_days
+            days=settings.need_expiry_days
         ),
     )
 

@@ -1,0 +1,9 @@
+<p>Hi {{ name }},</p>
+<p>New on InfyExchange since yesterday:</p>
+<ul>
+{% for item in items %}<li>{% if item.link %}<a href="{{ item.link }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %} · {{ item.price }} · {{ item.location }}</li>
+{% endfor %}</ul>
+{% if more %}<p>and {{ more }} more.</p>
+{% endif %}{% if browse_link %}<p><a href="{{ browse_link }}">See all listings</a></p>
+{% endif %}<p>The InfyExchange team</p>
+<p style="color:#667184;font-size:12px">You get this once a day when there is something new.{% if unsubscribe_link %} <a href="{{ unsubscribe_link }}">Stop these emails</a>.{% endif %}</p>

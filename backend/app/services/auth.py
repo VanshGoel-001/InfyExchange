@@ -34,6 +34,8 @@ def create_access_token(user_id: int) -> str:
     payload = {
         "sub": str(user_id),
         "exp": expire,
+        # Lets a password change sign out every token issued before it.
+        "iat": datetime.now(timezone.utc),
     }
 
     return jwt.encode(
@@ -43,7 +45,8 @@ def create_access_token(user_id: int) -> str:
     )
 
 
-def decode_access_token(token: str) -> int:
+def decode_token(token: str) -> tuple[int, int | None]:
+    """The user id and when the token was issued (seconds since 1970; None for tokens from before `iat` existed)."""
     payload = jwt.decode(
         token,
         settings.secret_key,
@@ -55,4 +58,10 @@ def decode_access_token(token: str) -> int:
     if not user_id:
         raise ValueError("Invalid token")
 
-    return int(user_id)
+    issued_at = payload.get("iat")
+
+    return int(user_id), int(issued_at) if issued_at is not None else None
+
+
+def decode_access_token(token: str) -> int:
+    return decode_token(token)[0]

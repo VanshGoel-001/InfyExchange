@@ -16,7 +16,7 @@ from sqlalchemy.orm import (
 )
 
 from app.database import get_db
-from app.dependencies import get_complete_user, get_current_user
+from app.dependencies import get_current_user, require_verified_email
 from app.models.interest import Interest
 from app.models.listing import Listing
 from app.models.message import Message
@@ -29,6 +29,7 @@ from app.schemas.interest import (
     ReceivedAnswer,
 )
 from app.services import email_service, idempotency
+from app.services.phone import require_phone
 from app.services.notify import (
     is_blocked_between,
     notify,
@@ -116,9 +117,12 @@ def _serialize_interest(
             else None
         ),
         "interested_user_name": interested_user.name,
-        "interested_user_role": str(
+        "interested_user_role": (
             interested_user.role.value
+            if interested_user.role is not None
+            else None
         ),
+        "interested_user_avatar_url": interested_user.avatar_url,
         "decline_reply": interest.decline_reply,
         "deal_closed_at": interest.deal_closed_at,
         "returned_at": interest.returned_at,
@@ -173,7 +177,7 @@ def create_interest(
     data: InterestCreate,
     request: Request,
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_complete_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
 
@@ -212,12 +216,6 @@ def create_interest(
             detail="This listing is no longer active",
         )
 
-    if listing.expires_at <= datetime.utcnow():
-        raise HTTPException(
-            status_code=400,
-            detail="This listing has expired",
-        )
-
     # Deliberately vague: it must not tell the sender they were blocked.
     if is_blocked_between(db, listing.owner_id, current_user.id):
         raise HTTPException(
@@ -240,6 +238,9 @@ def create_interest(
             status_code=409,
             detail="You already showed interest",
         )
+
+    require_verified_email(current_user)
+    require_phone(db, current_user, data.phone)
 
     now = datetime.utcnow()
 
@@ -292,6 +293,14 @@ def create_interest(
         )
 
     db.refresh(interest)
+
+    background_tasks.add_task(
+        email_service.send_enquiry_to_owner,
+        owner_name=owner.name,
+        owner_email=owner.email,
+        sender_name=current_user.name,
+        listing_title=listing.title,
+    )
 
     background_tasks.add_task(
         email_service.send_enquiry_alert,
@@ -402,6 +411,7 @@ def get_sent_interests(
 )
 def accept_interest(
     interest_id: int,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -445,6 +455,15 @@ def accept_interest(
         listing_title=interest.listing.title,
     )
 
+    background_tasks.add_task(
+        email_service.send_enquiry_accepted,
+        buyer_name=buyer.name,
+        buyer_email=buyer.email,
+        owner_name=current_user.name,
+        listing_title=interest.listing.title,
+        interest_id=interest.id,
+    )
+
     db.commit()
     db.refresh(interest)
 
@@ -457,6 +476,7 @@ def accept_interest(
 )
 def reject_interest(
     interest_id: int,
+    background_tasks: BackgroundTasks,
     data: InterestDecline | None = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -496,6 +516,15 @@ def reject_interest(
         interest.id,
         actor_id=current_user.id,
         listing_title=interest.listing.title,
+    )
+
+    background_tasks.add_task(
+        email_service.send_enquiry_declined,
+        buyer_name=interest.interested_user.name,
+        buyer_email=interest.interested_user.email,
+        owner_name=current_user.name,
+        listing_title=interest.listing.title,
+        reply=reply or None,
     )
 
     db.commit()

@@ -1,6 +1,6 @@
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_admin
 from app.models.audit_log import AuditLog
@@ -232,14 +233,20 @@ def get_all_listings(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     status_filter: ListingStatus | None = None,
+    review: Literal["due"] | None = None,
     search: str | None = None,
     db: Session = Depends(get_db),
 ):
-    stmt = (
-        select(Listing)
-        .options(joinedload(Listing.owner), selectinload(Listing.images))
-        .order_by(desc(Listing.created_at))
-    )
+    # Listings never expire on their own. One older than the review period is "due for review":
+    # an admin decides whether it stays. Counted from created_at, never from expires_at.
+    review_before = datetime.utcnow() - timedelta(days=settings.listing_expiry_days)
+
+    stmt = select(Listing).options(joinedload(Listing.owner), selectinload(Listing.images))
+
+    if review == "due":
+        stmt = stmt.where(Listing.created_at <= review_before).order_by(Listing.created_at)
+    else:
+        stmt = stmt.order_by(desc(Listing.created_at))
 
     if status_filter:
         stmt = stmt.where(Listing.status == status_filter)
@@ -264,6 +271,7 @@ def get_all_listings(
                 "owner_name": l.owner.name if l.owner else "Unknown",
                 "owner_email": l.owner.email if l.owner else "Unknown",
                 "created_at": l.created_at,
+                "review_due": l.created_at <= review_before,
                 "image_count": len(l.images),
             }
             for l in listings

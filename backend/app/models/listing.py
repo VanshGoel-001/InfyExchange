@@ -28,6 +28,12 @@ class Listing(Base):
         nullable=False,
     )
 
+    # Optional maker or brand name ("Yonex"); searched along with the title.
+    brand: Mapped[str | None] = mapped_column(
+        String(60),
+        nullable=True,
+    )
+
     category: Mapped[ListingCategory] = mapped_column(
         Enum(ListingCategory),
         nullable=False,

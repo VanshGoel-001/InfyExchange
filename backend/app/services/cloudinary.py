@@ -44,26 +44,20 @@ def _validate_image_magic_bytes(content: bytes) -> None:
     )
 
 
-async def upload_image(
-    file: UploadFile,
-    listing_id: int,
-) -> dict:
+AVATAR_SIZE = 256
+
+
+async def _read_checked_image(file: UploadFile) -> io.BytesIO:
+    """The upload as a stream, after the type, size and magic-byte checks every image goes through."""
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise ValueError(
             "Only JPEG, PNG and WebP images are allowed"
         )
 
-    max_size = (
-        settings.max_image_size_mb
-        * 1024
-        * 1024
-    )
-
-    # Stream chunks up to max_size + 1 to prevent unbounded RAM allocation (OOM guard)
-    chunk_size = 64 * 1024
+    max_size = settings.max_image_size_mb * 1024 * 1024
     byte_array = bytearray()
-    
-    while chunk := await file.read(chunk_size):
+
+    while chunk := await file.read(64 * 1024):
         byte_array.extend(chunk)
         if len(byte_array) > max_size:
             raise ValueError(
@@ -73,9 +67,46 @@ async def upload_image(
     content = bytes(byte_array)
     _validate_image_magic_bytes(content)
 
-    file_stream = io.BytesIO(content)
+    stream = io.BytesIO(content)
     # Never the user's filename: Cloudinary then names the stored file with a random id.
-    file_stream.name = "image"
+    stream.name = "image"
+    return stream
+
+
+async def upload_avatar(file: UploadFile, user_id: int) -> dict:
+    """A member's profile photo: a small square cropped around the face, with metadata stripped."""
+    stream = await _read_checked_image(file)
+
+    result = await asyncio.to_thread(
+        uploader.upload,
+        stream,
+        folder=f"infyexchange/avatars/{user_id}",
+        resource_type="image",
+        use_filename=False,
+        unique_filename=True,
+        format="webp",
+        transformation=[
+            {
+                "width": AVATAR_SIZE,
+                "height": AVATAR_SIZE,
+                "crop": "fill",
+                "gravity": "face",
+                "flags": "strip_profile",
+            }
+        ],
+    )
+
+    return {
+        "public_id": result["public_id"],
+        "url": result["secure_url"],
+    }
+
+
+async def upload_image(
+    file: UploadFile,
+    listing_id: int,
+) -> dict:
+    file_stream = await _read_checked_image(file)
 
     # Execute synchronous Cloudinary network call in a worker thread so event loop is not blocked
     result = await asyncio.to_thread(

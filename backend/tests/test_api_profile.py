@@ -3,7 +3,7 @@
 AC-22.x = profile completion and editing (additions to the derived baseline in test.md).
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -18,7 +18,8 @@ ME = "/api/users/me"
 
 
 def _google_user(db, email="g@gmail.com") -> User:
-    user = User(name="Google Person", email=email, google_sub=f"sub-{email}")
+    # Google only signs in verified addresses, so a Google account starts with a confirmed email.
+    user = User(name="Google Person", email=email, google_sub=f"sub-{email}", email_verified_at=datetime.utcnow())
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -42,11 +43,11 @@ class TestCompleteProfile:
             "9876543210", "DSE", "2026-01-15", True)
 
     def test_unlocks_posting(self, client, db_session, monkeypatch):
-        """TC-API-PRF-002 | AC-22.2 | T08 | business | after completing, the same account can create a listing"""
+        """TC-API-PRF-002 | AC-22.2 | T08 | business | a phone saved here is used for the first listing, so the form need not send one"""
         install_fake_cloudinary(monkeypatch)
         user = _google_user(db_session)
         headers = auth_headers(user)
-        assert client.post("/api/listings", data=listing_form(), headers=headers).status_code == 403
+        assert client.post("/api/listings", data=listing_form(), headers=headers).status_code == 422
         client.post(COMPLETE, json=_details(), headers=headers)
         assert client.post("/api/listings", data=listing_form(), headers=headers).status_code == 201
 
@@ -65,14 +66,14 @@ class TestCompleteProfile:
         user = _google_user(db_session)
         response = client.post(COMPLETE, json=_details(phone=other.phone), headers=auth_headers(user))
         assert response.status_code == 409
-        assert response.json()["detail"] == "Phone number already registered"
+        assert response.json()["detail"] == "That phone number is already used by another account"
         db_session.refresh(user)
         assert user.phone is None
 
     @pytest.mark.parametrize("phone, ok", [
         ("9876543210", True), ("6000000000", True), ("+91 98765 43210", True), ("+919876543210", True),
         ("1" * 10, False), ("5876543210", False), ("9" * 9, False), ("9" * 15, False), ("1" * 15, False),
-        ("919876543210", False), ("98765abc10", False), ("\u096f\u096d\u096c\u096b\u096a\u0969\u0968\u0967\u0966\u0965", False), ("", False),
+        ("919876543210", False), ("98765abc10", False), ("\u096f\u096d\u096c\u096b\u096a\u0969\u0968\u0967\u0966\u0965", False),
     ])
     def test_phone_format(self, client, db_session, phone, ok):
         """TC-API-PRF-005 | AC-22.4 | T05 | boundary | only a 10-digit Indian mobile (6-9 first) passes, after stripping spaces and +91"""
@@ -104,9 +105,9 @@ class TestCompleteProfile:
         status = client.post(COMPLETE, json=_details(joining_date=when), headers=auth_headers(user)).status_code
         assert status == (200 if ok else 422)
 
-    @pytest.mark.parametrize("missing", ["phone", "role", "joining_date"])
+    @pytest.mark.parametrize("missing", ["role", "joining_date"])
     def test_every_field_is_required(self, client, db_session, missing):
-        """TC-API-PRF-008 | AC-22.4 | T05 | negative | leaving out any one field is a 422 and nothing is saved"""
+        """TC-API-PRF-008 | AC-22.4 | T05 | negative | role and joining date are required (the phone is optional here: it is asked for with the first post); nothing is saved"""
         user = _google_user(db_session)
         body = {k: v for k, v in _details().items() if k != missing}
         assert client.post(COMPLETE, json=body, headers=auth_headers(user)).status_code == 422
@@ -164,9 +165,11 @@ class TestEditProfile:
         assert client.patch(ME, json=body, headers=auth_headers(user)).status_code == 422
 
     def test_incomplete_profile_must_be_completed_first(self, client, db_session):
-        """TC-API-PRF-025 | AC-22.3 | T05 | negative | editing before completing is 409"""
+        """TC-API-PRF-025 | AC-22.3 | T05 | positive | role and joining date can be added from the profile at any time; there is no separate step first"""
         user = _google_user(db_session)
-        assert client.patch(ME, json={"role": "SE"}, headers=auth_headers(user)).status_code == 409
+        assert client.patch(ME, json={"role": "SE"}, headers=auth_headers(user)).status_code == 200
+        response = client.patch(ME, json={"joining_date": "2026-01-15"}, headers=auth_headers(user))
+        assert response.json()["profile_complete"] is True
 
     def test_users_only_edit_themselves(self, client, db_session):
         """TC-API-PRF-026 | AC-22.5, AC-03.2 | T05 | business | the endpoint has no id: another user's profile is unreachable"""

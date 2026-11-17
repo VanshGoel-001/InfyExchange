@@ -41,6 +41,12 @@ class NeedCreate(BaseModel):
         max_length=2000,
     )
 
+    # Only read when the member has no number yet: their first post saves it.
+    phone: str | None = Field(
+        default=None,
+        max_length=25,
+    )
+
     # Runs before the length rules, so "   " is rejected instead of saved as an empty string.
     @field_validator("title", "duration", "location", "description", mode="before")
     @classmethod
@@ -65,3 +71,4 @@ class NeedResponse(BaseModel):
     expires_at: datetime
 
     user_name: str | None = None
+    user_avatar_url: str | None = None

@@ -11,6 +11,12 @@ class InterestCreate(BaseModel):
         max_length=500,
     )
 
+    # Only read when the member has no number yet: their first enquiry saves it.
+    phone: str | None = Field(
+        default=None,
+        max_length=25,
+    )
+
 
 class InterestDecline(BaseModel):
     """Optional one-line reply sent along with a decline."""
@@ -37,6 +43,7 @@ class InterestResponse(BaseModel):
     listing_status: ListingStatus | None = None
     interested_user_name: str | None = None
     interested_user_role: str | None = None
+    interested_user_avatar_url: str | None = None
 
     decline_reply: str | None = None
     deal_closed_at: datetime | None = None

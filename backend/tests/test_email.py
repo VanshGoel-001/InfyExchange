@@ -216,6 +216,11 @@ class TestRegistrationEmail:
         assert "HTTP 500" in row.error and "kept@gmail.com" not in row.error
 
 
+def _alerts(brevo) -> list[dict]:
+    """The admin alerts among everything sent (an enquiry also emails the item's owner)."""
+    return [r["json"] for r in brevo.requests if r["json"]["to"] == [{"email": "admin@infyexchange.test"}]]
+
+
 class TestEnquiryAlert:
     def _enquire(self, client, db, message="Is it free on Sunday?", **listing_fields):
         owner, buyer = make_user(db), make_user(db)
@@ -229,8 +234,7 @@ class TestEnquiryAlert:
         """TC-EML-ENQ-001 | AC-09.1 | T10 | positive | one alert goes to ADMIN_EMAIL, replyTo is the enquirer, and the body has the item, sender and message"""
         owner, buyer, response = self._enquire(client, db_session)
         assert response.status_code == 201
-        (request,) = brevo.requests
-        body = request["json"]
+        (body,) = _alerts(brevo)
         assert body["to"] == [{"email": "admin@infyexchange.test"}]
         assert body["replyTo"] == {"email": buyer.email, "name": "Ann Buyer"}
         assert body["subject"] == "New enquiry: Yonex racket"
@@ -240,13 +244,13 @@ class TestEnquiryAlert:
     def test_the_alert_never_contains_the_owners_contact_details(self, client, db_session, brevo):
         """TC-EML-ENQ-002 | AC-10.4 | T13 | business | the enquirer's address is in the alert (the reply-to needs it); the item owner's email and phone are not"""
         owner, _, _ = self._enquire(client, db_session)
-        html = brevo.requests[0]["json"]["htmlContent"]
+        html = _alerts(brevo)[0]["htmlContent"]
         assert owner.email not in html and owner.phone not in html
 
     def test_a_hostile_message_cannot_inject_markup(self, client, db_session, brevo):
         """TC-EML-ENQ-003 | AC-18.2 | T16 | negative | HTML in an enquiry message arrives escaped in the admin's email"""
         self._enquire(client, db_session, message="<img src=x onerror=alert(1)>")
-        html = brevo.requests[0]["json"]["htmlContent"]
+        html = _alerts(brevo)[0]["htmlContent"]
         assert "<img" not in html and "&lt;img" in html
 
     def test_no_admin_email_means_a_warning_and_no_send(self, client, db_session, brevo, monkeypatch, caplog):
@@ -255,7 +259,7 @@ class TestEnquiryAlert:
         with caplog.at_level(logging.WARNING, logger="app.services.email_service"):
             _, _, response = self._enquire(client, db_session)
         assert response.status_code == 201
-        assert brevo.requests == [] and "ADMIN_EMAIL is not set" in caplog.text
+        assert _alerts(brevo) == [] and "ADMIN_EMAIL is not set" in caplog.text
 
     def test_a_refused_enquiry_sends_no_alert(self, client, db_session, brevo):
         """TC-EML-ENQ-005 | AC-09.2 | T10 | negative | an enquiry on your own item or a duplicate enquiry sends no alert"""
@@ -278,8 +282,10 @@ class TestEnquiryAlert:
         with pytest.raises(EmailDeliveryError):
             client.post(f"{ENQUIRE}/{listing.id}", json={}, headers=auth_headers(buyer))
         assert db_session.scalar(select(Interest).where(Interest.listing_id == listing.id)) is not None
-        (row,) = db_session.scalars(select(FailedEmail)).all()
-        assert row.to_email == "admin@infyexchange.test" and row.reply_to_email == buyer.email
+        # The owner's notice failed too; it is stored quietly and does not stop the alert being tried.
+        rows = {row.to_email: row for row in db_session.scalars(select(FailedEmail))}
+        assert set(rows) == {"admin@infyexchange.test", owner.email}
+        assert rows["admin@infyexchange.test"].reply_to_email == buyer.email
 
 
 class TestAdminFailedEmails:

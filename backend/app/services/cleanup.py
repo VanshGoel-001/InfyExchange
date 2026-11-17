@@ -8,13 +8,12 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models.failed_email import FailedEmail
 from app.models.idempotency_key import IdempotencyKey
-from app.models.listing import Listing
 from app.models.need import Need
 from app.models.notification import Notification
 from app.models.removal import Removal
-from app.services.cloudinary import delete_image
-from app.services.removals import record_listing_removal, record_need_removal
-from app.utils.enums import ListingStatus, RemovalReason
+from app.services import email_codes
+from app.services.removals import record_need_removal
+from app.utils.enums import RemovalReason
 
 logger = logging.getLogger(__name__)
 
@@ -29,32 +28,7 @@ def cleanup_expired_data():
     try:
         now = datetime.utcnow()
 
-        expired_listings = db.scalars(
-            select(Listing).where(
-                Listing.expires_at <= now,
-                # An item that is out on loan is not abandoned; it is swept
-                # (or renewed) once it comes back.
-                Listing.status != ListingStatus.RENTED,
-            )
-        ).all()
-
-        for listing in expired_listings:
-
-            for image in listing.images:
-                try:
-                    delete_image(
-                        image.cloudinary_public_id
-                    )
-                except Exception as exc:
-                    logger.error(
-                        "Failed to delete expired image %s from Cloudinary: %s",
-                        image.cloudinary_public_id,
-                        exc,
-                    )
-
-            record_listing_removal(db, listing, RemovalReason.EXPIRED)
-            db.delete(listing)
-
+        # Listings are never removed here: only their owner or an admin removes one.
         expired_needs = db.scalars(
             select(Need).where(
                 Need.expires_at <= now
@@ -80,6 +54,8 @@ def cleanup_expired_data():
             delete(Notification).where(Notification.expires_at <= now)
         ).rowcount
 
+        email_codes.delete_expired(db)
+
         # Old removal records and remembered retries have done their job.
         db.execute(
             delete(Removal).where(
@@ -95,8 +71,7 @@ def cleanup_expired_data():
         db.commit()
 
         logger.info(
-            "Cleanup deleted %d listing(s), %d need(s) and %d notification(s).",
-            len(expired_listings),
+            "Cleanup deleted %d need(s) and %d notification(s).",
             len(expired_needs),
             expired_notifications,
         )

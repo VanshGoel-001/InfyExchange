@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -10,13 +11,16 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.auth import (
+    EmailCodeRequest,
+    ForgotPasswordRequest,
     GoogleLoginRequest,
+    ResetPasswordRequest,
     LoginRequest,
     RegisterRequest,
     TokenResponse,
 )
 from app.schemas.user import UserResponse
-from app.services import email_service
+from app.services import email_codes, email_service
 from app.services.auth import (
     create_access_token,
     hash_password,
@@ -32,7 +36,11 @@ from app.utils.names import clean_name
 from app.services.rate_limit import (
     account_key,
     account_login_limiter,
+    action_limiter,
     client_key,
+    code_limiter,
+    reset_account_limiter,
+    user_key,
     login_limiter,
     register_limiter,
 )
@@ -116,7 +124,7 @@ def register(
             detail="Email already registered",
         )
 
-    existing_phone = db.scalar(
+    existing_phone = data.phone and db.scalar(
         select(User).where(User.phone == data.phone)
     )
 
@@ -129,7 +137,7 @@ def register(
     user = User(
         name=data.name.strip(),
         email=email,
-        phone=data.phone.strip(),
+        phone=data.phone,
         password_hash=hash_password(data.password),
         role=data.role,
         joining_date=data.joining_date,
@@ -272,6 +280,8 @@ def google_login(
             name=_google_display_name(claims, email),
             email=email,
             google_sub=google_sub,
+            # Google only signs in addresses it has verified (checked in verify_google_id_token).
+            email_verified_at=datetime.utcnow(),
         )
         db.add(user)
         try:
@@ -308,3 +318,154 @@ def me(
     current_user: User = Depends(get_current_user),
 ):
     return current_user
+
+CODE_REJECTED = "code: That code is wrong or has expired"
+
+
+@router.post("/resend-verification")
+def send_verification_code(
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Email a 6-digit code to confirm the logged-in member's address."""
+
+    if current_user.email_verified:
+        return {"sent": False, "verified": True}
+
+    action_limiter.enforce(
+        user_key(current_user.id, "verify-email"),
+        "Too many attempts. Please try again later.",
+    )
+
+    code = email_codes.issue(db, current_user, email_codes.VERIFY_EMAIL)
+
+    if code is None:
+        raise HTTPException(
+            status_code=429,
+            detail="A code was sent less than a minute ago. Check your inbox, then try again.",
+        )
+
+    db.commit()
+
+    background_tasks.add_task(
+        email_service.send_code,
+        name=current_user.name,
+        email=current_user.email,
+        code=code,
+    )
+
+    return {"sent": True, "verified": False}
+
+
+@router.post(
+    "/verify-email",
+    response_model=UserResponse,
+)
+def verify_email(
+    data: EmailCodeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+
+    action_limiter.enforce(
+        user_key(current_user.id, "verify-email"),
+        "Too many attempts. Please try again later.",
+    )
+
+    if not current_user.email_verified:
+        if not email_codes.redeem(db, current_user, email_codes.VERIFY_EMAIL, data.code):
+            raise HTTPException(status_code=422, detail=CODE_REJECTED)
+
+        current_user.email_verified_at = datetime.utcnow()
+        db.commit()
+        db.refresh(current_user)
+
+    return current_user
+
+
+@router.post("/forgot-password")
+def forgot_password(
+    data: ForgotPasswordRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    """Email a reset code. The answer is the same whether or not the address has an account."""
+
+    code_limiter.enforce(
+        client_key(request, "forgot-password"),
+        "Too many attempts. Please try again later.",
+    )
+
+    email = data.email.lower()
+
+    reset_account_limiter.enforce(
+        account_key(email),
+        "Too many attempts. Please try again later.",
+    )
+
+    user = db.scalar(select(User).where(User.email == email))
+
+    if user is not None and user.is_active:
+        if not user.password_hash:
+            background_tasks.add_task(
+                email_service.send_google_only_notice,
+                name=user.name,
+                email=user.email,
+            )
+        else:
+            code = email_codes.issue(db, user, email_codes.RESET_PASSWORD)
+
+            if code is not None:
+                db.commit()
+                background_tasks.add_task(
+                    email_service.send_code,
+                    name=user.name,
+                    email=user.email,
+                    code=code,
+                    reset=True,
+                )
+
+    return {"message": "If that address has an account, a code is on its way."}
+
+
+@router.post("/reset-password")
+def reset_password(
+    data: ResetPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+
+    code_limiter.enforce(
+        client_key(request, "reset-password"),
+        "Too many attempts. Please try again later.",
+    )
+
+    client_ip = request.client.host if request.client else "unknown"
+
+    user = db.scalar(select(User).where(User.email == data.email.lower()))
+
+    if (
+        user is None
+        or not user.is_active
+        or not email_codes.redeem(db, user, email_codes.RESET_PASSWORD, data.code)
+    ):
+        security_logger.warning("password_reset_failed ip=%s", client_ip)
+        raise HTTPException(status_code=422, detail=CODE_REJECTED)
+
+    now = datetime.utcnow()
+
+    user.password_hash = hash_password(data.new_password)
+    # Every token issued before now stops working, so a stolen session is signed out.
+    user.pwd_changed_at = now
+
+    # The code reached their inbox, which is exactly what confirming an address proves.
+    if user.email_verified_at is None:
+        user.email_verified_at = now
+
+    db.commit()
+
+    security_logger.info("password_reset user_id=%s ip=%s", user.id, client_ip)
+
+    return {"message": "Password changed. Log in with your new password."}

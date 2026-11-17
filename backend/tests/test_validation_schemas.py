@@ -68,7 +68,6 @@ class TestRegisterRequestSchema:
             "\u096f\u096d\u096c\u096b\u096a\u0969\u0968\u0967\u0966\u0965",  # Devanagari digits
             "9\u096f76543210",     # ASCII mixed with Devanagari
             "9876543210" + "9" * 20,  # over the length cap
-            "",
         ],
     )
     def test_phone_that_is_not_an_indian_mobile_is_rejected(self, phone):
@@ -120,9 +119,9 @@ class TestRegisterRequestSchema:
         with pytest.raises(ValidationError):
             _register(joining_date=value)
 
-    @pytest.mark.parametrize("missing", ["name", "email", "phone", "password", "role", "joining_date"])
+    @pytest.mark.parametrize("missing", ["name", "email", "password", "role", "joining_date"])
     def test_every_field_is_required(self, missing):
-        """TC-VAL-REG-008 | AC-01.5 | T05 | negative | omitting any single field fails validation"""
+        """TC-VAL-REG-008 | AC-01.5 | T05 | negative | omitting any single field fails validation (the phone is no longer asked at sign-up)"""
         data = {k: v for k, v in REGISTER_BASE.items() if k != missing}
         with pytest.raises(ValidationError):
             RegisterRequest(**data)

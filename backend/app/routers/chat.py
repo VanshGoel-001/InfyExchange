@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload
 
@@ -19,7 +19,7 @@ from app.schemas.chat import (
     ReportCreate,
 )
 from app.utils.names import plain_preview
-from app.services import idempotency
+from app.services import email_service, idempotency
 from app.services.notify import (
     is_blocked_between,
     notify,
@@ -173,6 +173,7 @@ def get_chat(
         "i_am_owner": i_am_owner,
         "other_name": other.name,
         "other_role": other.role.value if other.role else None,
+        "other_avatar_url": other.avatar_url,
         "can_send": _chat_is_open(interest) and not blocked,
         "blocked_by_me": _blocked_by_me(db, current_user.id, other.id),
         "deal_closed_at": interest.deal_closed_at,
@@ -196,6 +197,7 @@ def send_message(
     interest_id: int,
     data: MessageCreate,
     request: Request,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -267,6 +269,17 @@ def send_message(
             actor_id=current_user.id,
             listing_title=interest.listing.title,
             detail=plain_preview(data.body, 80),
+        )
+
+    if not already_notified:
+        # Same throttle as the bell: one email for a burst of messages, and never the message text.
+        background_tasks.add_task(
+            email_service.send_new_message,
+            to_name=other.name,
+            to_email=other.email,
+            from_name=current_user.name,
+            listing_title=interest.listing.title,
+            interest_id=interest.id,
         )
 
     db.flush()

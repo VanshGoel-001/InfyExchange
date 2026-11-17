@@ -25,27 +25,25 @@ def _count(db, model) -> int:
 
 
 @pytest.fixture()
-def deleted_assets(monkeypatch):
-    """Capture Cloudinary deletions made by the cleanup service."""
-    deleted: list[str] = []
-    monkeypatch.setattr("app.services.cleanup.delete_image", deleted.append)
-    return deleted
+def deleted_assets():
+    """The cleanup no longer deletes listings, so it has no Cloudinary assets to delete. Kept so the tests read the same."""
+    return []
 
 
 class TestCleanupService:
     def test_expired_listing_and_images_are_removed(self, db_session, deleted_assets):
-        """TC-SVC-CLN-001 | AC-14.1 | T15 | positive | an expired listing, its image rows and its Cloudinary assets are deleted"""
+        """TC-SVC-CLN-001 | AC-14.1 | T15 | business | listings never expire: one past its old expiry date, its images and its assets are all kept"""
         owner = make_user(db_session)
-        expired = add_listing(db_session, owner, expires_at=datetime.utcnow() - timedelta(seconds=1))
-        add_image(db_session, expired, public_id="pid-1")
-        add_image(db_session, expired, public_id="pid-2")
+        old = add_listing(db_session, owner, expires_at=datetime.utcnow() - timedelta(days=400))
+        add_image(db_session, old, public_id="pid-1")
+        add_image(db_session, old, public_id="pid-2")
 
         cleanup_expired_data()
 
         db_session.expire_all()
-        assert _count(db_session, Listing) == 0
-        assert _count(db_session, ListingImage) == 0
-        assert sorted(deleted_assets) == ["pid-1", "pid-2"]
+        assert _count(db_session, Listing) == 1
+        assert _count(db_session, ListingImage) == 2
+        assert deleted_assets == []
 
     def test_unexpired_listing_is_kept(self, db_session, deleted_assets):
         """TC-SVC-CLN-002 | AC-14.1 | T15 | boundary | a listing expiring one hour from now is untouched"""
@@ -73,7 +71,7 @@ class TestCleanupService:
         assert titles == ["fresh"]
 
     def test_expiry_is_independent_of_status(self, db_session, deleted_assets):
-        """TC-SVC-CLN-004 | AC-14.1 | T15 | business | an expired SOLD listing and a CLOSED need are removed too"""
+        """TC-SVC-CLN-004 | AC-14.1 | T15 | business | an expired need is removed whatever its status; a listing of any status is kept"""
         user = make_user(db_session)
         past = datetime.utcnow() - timedelta(days=1)
         add_listing(db_session, user, status=ListingStatus.SOLD, expires_at=past)
@@ -82,32 +80,22 @@ class TestCleanupService:
         cleanup_expired_data()
 
         db_session.expire_all()
-        assert _count(db_session, Listing) == 0
+        assert _count(db_session, Listing) == 1
         assert _count(db_session, Need) == 0
 
-    def test_cloudinary_failure_does_not_stop_cleanup(self, db_session, monkeypatch):
-        """TC-SVC-CLN-005 | AC-14.2 | T15 | negative | a failing asset deletion is logged and the rows are still removed"""
+    def test_cloudinary_failure_does_not_stop_cleanup(self, db_session):
+        """TC-SVC-CLN-005 | AC-14.2 | T15 | business | the cleanup never talks to Cloudinary: an old listing keeps its images"""
         owner = make_user(db_session)
-        expired = add_listing(db_session, owner, expires_at=datetime.utcnow() - timedelta(days=1))
-        add_image(db_session, expired, public_id="bad")
-        add_image(db_session, expired, public_id="good")
-        attempted: list[str] = []
-
-        def flaky_delete(public_id):
-            attempted.append(public_id)
-            if public_id == "bad":
-                raise RuntimeError("cloudinary down")
-
-        monkeypatch.setattr("app.services.cleanup.delete_image", flaky_delete)
+        old = add_listing(db_session, owner, expires_at=datetime.utcnow() - timedelta(days=1))
+        add_image(db_session, old, public_id="kept")
 
         cleanup_expired_data()
 
         db_session.expire_all()
-        assert sorted(attempted) == ["bad", "good"]
-        assert _count(db_session, Listing) == 0
+        assert _count(db_session, Listing) == 1 and _count(db_session, ListingImage) == 1
 
     def test_deleting_expired_listing_removes_its_interests(self, db_session, deleted_assets):
-        """TC-SVC-CLN-006 | AC-14.1, AC-19.3 | T15 | business | interests on an expired listing disappear with it"""
+        """TC-SVC-CLN-006 | AC-14.1, AC-19.3 | T15 | business | listings never expire, so an old listing keeps its enquiries and chats"""
         owner, buyer = make_user(db_session), make_user(db_session)
         expired = add_listing(db_session, owner, expires_at=datetime.utcnow() - timedelta(days=1))
         add_interest(db_session, expired, buyer, InterestStatus.ACCEPTED)
@@ -115,7 +103,7 @@ class TestCleanupService:
         cleanup_expired_data()
 
         db_session.expire_all()
-        assert _count(db_session, Interest) == 0
+        assert _count(db_session, Interest) == 1 and _count(db_session, Listing) == 1
 
     def test_cleanup_with_nothing_expired_is_a_noop(self, db_session, deleted_assets):
         """TC-SVC-CLN-007 | AC-14.1 | T15 | boundary | running on an empty/current database changes nothing"""

@@ -1,17 +1,22 @@
+import calendar
 import logging
+from datetime import datetime, timedelta
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models.user import User
-from app.services.auth import decode_access_token
+from app.services.auth import decode_token
 
 
 security = HTTPBearer()
 
 security_logger = logging.getLogger("security")
+
+LAST_SEEN_EVERY = timedelta(hours=1)
 
 
 def get_current_user(
@@ -24,7 +29,7 @@ def get_current_user(
     client_ip = request.client.host if request and request.client else "unknown"
 
     try:
-        user_id = decode_access_token(token)
+        user_id, issued_at = decode_token(token)
     except Exception:
         security_logger.warning("auth_failed reason=invalid_token ip=%s", client_ip)
         raise HTTPException(
@@ -48,19 +53,34 @@ def get_current_user(
             detail="Account is deactivated. Contact an administrator.",
         )
 
+    # A password change signs out every other session: tokens issued before it stop working.
+    # Whole seconds on both sides, so the token issued by the change itself is accepted.
+    if user.pwd_changed_at is not None and (
+        issued_at is None
+        or issued_at < calendar.timegm(user.pwd_changed_at.timetuple())
+    ):
+        security_logger.warning("auth_failed reason=token_before_password_change ip=%s", client_ip)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
+
+    # At most one write an hour per member: enough for "active members" and for choosing who gets the digest.
+    now = datetime.utcnow()
+    if user.last_seen_at is None or user.last_seen_at < now - LAST_SEEN_EVERY:
+        user.last_seen_at = now
+        db.commit()
+
     return user
 
 
-def get_complete_user(
-    current_user: User = Depends(get_current_user),
-) -> User:
-    """For actions that need contact details on file (posting, showing interest)."""
-    if not current_user.profile_complete:
+def require_verified_email(user: User) -> None:
+    """Posting and enquiring need a confirmed address (new accounts confirm with an emailed code)."""
+    if not user.email_verified:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Please complete your profile first.",
+            detail="Confirm your email address first.",
         )
-    return current_user
 
 
 def get_current_admin(

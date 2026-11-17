@@ -110,6 +110,8 @@ def fresh_database():
         rate_limit.chat_limiter,
         rate_limit.action_limiter,
         rate_limit.poll_limiter,
+        rate_limit.code_limiter,
+        rate_limit.reset_account_limiter,
     ):
         limiter._requests.clear()
 
@@ -121,6 +123,7 @@ def no_cloudinary_on_admin_delete(monkeypatch):
     """Admin deletes remove the listing's images; tests must never reach the real Cloudinary."""
     deleted: list[str] = []
     monkeypatch.setattr("app.routers.admin.delete_image", deleted.append)
+    monkeypatch.setattr("app.routers.users.delete_image", deleted.append)
     return deleted
 
 
@@ -164,6 +167,7 @@ def make_user(
         is_admin=is_admin,
         is_active=is_active,
         joining_date=date.today(),
+        email_verified_at=datetime.utcnow(),
     )
 
     db.add(user)

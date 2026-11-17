@@ -16,6 +16,7 @@ class ListingResponse(BaseModel):
     id: int
     owner_id: int
     title: str
+    brand: str | None = None
     category: ListingCategory
     listing_type: ListingType
     price: int
@@ -32,6 +33,7 @@ class ListingResponse(BaseModel):
 
     owner_name: str | None = None
     owner_role: str | None = None
+    owner_avatar_url: str | None = None
     image_url: str | None = None
 
 

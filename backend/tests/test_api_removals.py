@@ -37,7 +37,6 @@ def admin(db_session):
 @pytest.fixture(autouse=True)
 def no_cloudinary(monkeypatch):
     monkeypatch.setattr("app.routers.listings.delete_image", lambda public_id: None)
-    monkeypatch.setattr("app.services.cleanup.delete_image", lambda public_id: None)
 
 
 class TestOwnerRemoval:
@@ -156,7 +155,7 @@ class TestAdminRemoval:
 
 class TestExpiry:
     def test_expired_items_are_recorded_by_the_cleanup(self, db_session):
-        """TC-API-REM-020 | AC-14.1 | T15 | business | listings and needs removed at expiry are recorded as EXPIRED with nobody as the remover"""
+        """TC-API-REM-020 | AC-14.1 | T15 | business | a need removed at expiry is recorded as EXPIRED with nobody as the remover; listings never expire, so none is recorded"""
         owner = make_user(db_session)
         gone = datetime.utcnow() - timedelta(minutes=1)
         add_listing(db_session, owner, title="Old racket", expires_at=gone)
@@ -166,10 +165,9 @@ class TestExpiry:
         db_session.expire_all()
         rows = db_session.scalars(select(Removal).order_by(Removal.kind)).all()
         assert [(r.kind, r.title, r.reason, r.removed_by_id, r.owner_id) for r in rows] == [
-            ("LISTING", "Old racket", "EXPIRED", None, owner.id),
             ("NEED", "Old need", "EXPIRED", None, owner.id),
         ]
-        assert _count(db_session, Listing) == 1 and _count(db_session, Need) == 0
+        assert _count(db_session, Listing) == 2 and _count(db_session, Need) == 0
 
     def test_old_records_are_deleted_after_the_retention_period(self, db_session):
         """TC-API-REM-021 | AC-14.1 | T15 | boundary | a record older than the retention period goes; one inside it stays"""
@@ -198,7 +196,7 @@ class TestAdminList:
         _owner_delete(client, f"{LISTINGS}/{sold.id}", ann, "OWNER_SOLD")
         admin_delete(client, f"{ADMIN}/listings/{scam.id}", auth_headers(admin), "Scam")
         admin_delete(client, f"{ADMIN}/needs/{need.id}", auth_headers(admin), "Spam")
-        add_listing(db_session, ann, title="Expired one", expires_at=datetime.utcnow() - timedelta(minutes=1))
+        add_need(db_session, ann, title="Expired one", expires_at=datetime.utcnow() - timedelta(minutes=1))
         cleanup_expired_data()
 
     def test_newest_first_with_names(self, client, db_session, admin):
@@ -229,12 +227,12 @@ class TestAdminList:
         def titles(**params):
             return [i["title"] for i in client.get(f"{ADMIN}/removals", params=params, headers=headers).json()["items"]]
 
-        assert titles(kind="NEED") == ["Need a ball"]
+        assert titles(kind="NEED") == ["Expired one", "Need a ball"]
         assert titles(reason="OWNER_SOLD") == ["Cricket bat"]
         assert sorted(titles(reason="ADMIN_REMOVED")) == ["Need a ball", "Racket deal"]
         assert titles(search="racket") == ["Racket deal"]
         assert sorted(titles(search="ben")) == ["Need a ball", "Racket deal"]
-        assert titles(kind="LISTING", reason="EXPIRED") == ["Expired one"]
+        assert titles(kind="NEED", reason="EXPIRED") == ["Expired one"]
 
     @pytest.mark.parametrize("params, expected", [({"kind": "OTHER"}, 422), ({"reason": "NOPE"}, 422), ({"limit": 0}, 422), ({"limit": 101}, 422), ({"limit": 100}, 200)])
     def test_parameter_boundaries(self, client, admin, params, expected):

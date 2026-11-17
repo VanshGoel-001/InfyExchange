@@ -203,20 +203,27 @@ class TestIncompleteProfileGate:
         return {"Authorization": f"Bearer {token}"}
 
     def test_cannot_post_a_listing(self, client, newcomer, monkeypatch):
-        """TC-API-GGL-040 | AC-22.2 | T08 | negative | creating a listing needs a complete profile"""
+        """TC-API-GGL-040 | AC-22.2 | T08 | business | a new Google account can post at once; the first post has to carry a phone number, which is saved"""
         install_fake_cloudinary(monkeypatch)
-        response = client.post("/api/listings", data=listing_form(), headers=newcomer)
-        assert response.status_code == 403
-        assert response.json()["detail"] == "Please complete your profile first."
+        missing = client.post("/api/listings", data=listing_form(), headers=newcomer)
+        assert missing.status_code == 422 and missing.json()["detail"].startswith("phone:")
+        assert client.post("/api/listings", data=listing_form(phone="9876543210"), headers=newcomer).status_code == 201
+        assert client.get("/api/users/me", headers=newcomer).json()["phone"] == "9876543210"
 
     def test_cannot_post_a_need(self, client, newcomer):
-        """TC-API-GGL-041 | AC-22.2 | T11 | negative | creating a need needs a complete profile"""
-        assert client.post("/api/needs", json=need_payload(), headers=newcomer).status_code == 403
+        """TC-API-GGL-041 | AC-22.2 | T11 | business | the same holds for a need"""
+        assert client.post("/api/needs", json=need_payload(), headers=newcomer).status_code == 422
+        assert client.post("/api/needs", json=need_payload(phone="+91 98765 43210"), headers=newcomer).status_code == 201
+        assert client.get("/api/users/me", headers=newcomer).json()["phone"] == "9876543210"
 
     def test_cannot_show_interest(self, client, db_session, newcomer):
-        """TC-API-GGL-042 | AC-22.2 | T10 | negative | showing interest needs a complete profile"""
+        """TC-API-GGL-042 | AC-22.2 | T10 | business | and for an enquiry; a refused enquiry saves no phone number"""
         listing = make_listing(db_session, make_user(db_session))
-        assert client.post(f"/api/interests/listing/{listing.id}", json={}, headers=newcomer).status_code == 403
+        url = f"/api/interests/listing/{listing.id}"
+        assert client.post(url, json={}, headers=newcomer).status_code == 422
+        assert client.post(url, json={"phone": "12345"}, headers=newcomer).status_code == 422
+        assert client.get("/api/users/me", headers=newcomer).json()["phone"] is None
+        assert client.post(url, json={"phone": "9876543210"}, headers=newcomer).status_code == 201
 
     def test_can_still_read_public_pages_and_own_profile(self, client, newcomer):
         """TC-API-GGL-043 | AC-22.2 | T07 | boundary | reading is not blocked, only actions that publish contact details"""

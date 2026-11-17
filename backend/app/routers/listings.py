@@ -23,7 +23,7 @@ from sqlalchemy.orm import (
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies import get_complete_user, get_current_user
+from app.dependencies import get_current_user, require_verified_email
 from app.models.interest import Interest
 from app.models.listing import Listing
 from app.models.listing_image import ListingImage
@@ -41,6 +41,8 @@ from app.services.cloudinary import (
     upload_image,
 )
 from app.services.notify import notify, short
+from app.services.phone import require_phone
+from app.utils.search import contains, listing_search_filters
 from app.services.removals import record_listing_removal
 from app.utils.money import format_rupees
 from app.services.rate_limit import (
@@ -84,6 +86,7 @@ def _serialize_listing(listing: Listing) -> dict:
         "id": listing.id,
         "owner_id": listing.owner_id,
         "title": listing.title,
+        "brand": listing.brand,
         "category": listing.category,
         "listing_type": listing.listing_type,
         "price": listing.price,
@@ -108,9 +111,10 @@ def _serialize_listing(listing: Listing) -> dict:
         ),
         "owner_role": (
             str(owner.role.value)
-            if owner is not None
+            if owner is not None and owner.role is not None
             else None
         ),
+        "owner_avatar_url": owner.avatar_url if owner is not None else None,
         "image_url": image_url,
     }
 
@@ -141,13 +145,16 @@ async def create_listing(
     pickup_area_id: int = Form(...),
     block_no: int | None = Form(None, ge=1, le=100),
     description: str = Form(..., min_length=2, max_length=2000),
+    brand: str | None = Form(None, max_length=60),
+    # Only read when the member has no number yet: their first post saves it.
+    phone: str | None = Form(None, max_length=25),
     images: Annotated[
         list[UploadFile],
         File(
             description="Upload upto 5 images"
         )
     ] = [],
-    current_user: User = Depends(get_complete_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
 
@@ -227,6 +234,11 @@ async def create_listing(
             detail="Sell listings must have a price",
         )
 
+    brand = " ".join((brand or "").split()) or None
+
+    require_verified_email(current_user)
+    require_phone(db, current_user, phone)
+
     duplicate = db.scalar(
         select(Listing)
         .where(
@@ -255,6 +267,7 @@ async def create_listing(
     listing = Listing(
         owner_id=current_user.id,
         title=title.strip(),
+        brand=brand,
         category=category,
         listing_type=listing_type,
         price=price,
@@ -365,14 +378,12 @@ def get_listings(
         joinedload(Listing.owner),
         selectinload(Listing.images),
     ).where(
+        # Listings never expire: one stays visible until its owner or an admin removes it.
         Listing.status == ListingStatus.ACTIVE,
-        Listing.expires_at > datetime.utcnow(),
     )
 
-    if search:
-        query = query.where(
-            Listing.title.ilike(f"%{search}%")
-        )
+    for word_filter in listing_search_filters(search):
+        query = query.where(word_filter)
 
     if category:
         query = query.where(
@@ -386,7 +397,7 @@ def get_listings(
 
     if location:
         query = query.where(
-            Listing.location.ilike(f"%{location}%")
+            contains(Listing.location, location)
         )
 
     if pickup_area_id is not None:
@@ -477,15 +488,6 @@ def get_listing_detail(
         raise HTTPException(
             status_code=404,
             detail="Listing not found",
-        )
-
-    if (
-        listing.status == ListingStatus.ACTIVE
-        and listing.expires_at <= datetime.utcnow()
-    ):
-        raise HTTPException(
-            status_code=404,
-            detail="Listing has expired",
         )
 
     return _serialize_listing_detail(listing)
@@ -633,13 +635,6 @@ def mark_returned(
         )
 
     listing.status = ListingStatus.ACTIVE
-
-    # A long loan can outlive the listing's 30 days; without this the
-    # "Available" item would vanish from search and be swept by cleanup.
-    if listing.expires_at <= now:
-        listing.expires_at = now + timedelta(
-            days=settings.listing_expiry_days
-        )
 
     db.commit()
     db.refresh(listing)

@@ -46,6 +46,9 @@ class EmailMessage:
     html: str
     reply_to_email: str | None = None
     reply_to_name: str | None = None
+    # False for emails carrying a one-time code: a failed one is logged but never written to failed_emails.
+    store_on_failure: bool = True
+    headers: dict | None = None
 
 
 class EmailDeliveryError(Exception):
@@ -91,6 +94,9 @@ class BrevoEmailAdapter(EmailAdapter):
             "subject": message.subject,
             "htmlContent": message.html,
         }
+
+        if message.headers:
+            payload["headers"] = message.headers
 
         if message.reply_to_email:
             payload["replyTo"] = {"email": message.reply_to_email}
@@ -164,6 +170,10 @@ async def deliver(message: EmailMessage) -> None:
     try:
         await get_adapter().send(message)
     except Exception as exc:
+        if not message.store_on_failure:
+            logger.exception("Email delivery failed; not stored because it carries a one-time code.")
+            raise
+
         logger.exception("Email delivery failed; stored for an admin to retry or discard.")
         await asyncio.to_thread(
             _store_failure,
@@ -211,5 +221,159 @@ async def send_enquiry_alert(
             # Replying to the alert reaches the person who enquired.
             reply_to_email=sender_email,
             reply_to_name=sender_name,
+        )
+    )
+
+
+def app_link(path: str) -> str | None:
+    """A link into the site, or None when FRONTEND_BASE_URL is not set (the email then has no link)."""
+    base = settings.frontend_base_url.strip().rstrip("/")
+    return f"{base}{path}" if base else None
+
+
+async def _send_notice(
+    *,
+    to_name: str,
+    to_email: str,
+    subject: str,
+    lines: list[str],
+    path: str,
+    link_label: str,
+) -> None:
+    # Member-to-member emails never carry an email address, a phone number or chat text:
+    # contact details are only ever revealed inside the site.
+    try:
+        await deliver(
+            EmailMessage(
+                to_email=to_email,
+                to_name=to_name,
+                subject=subject[:200],
+                html=_templates.get_template("notice.html").render(
+                    name=to_name,
+                    lines=lines,
+                    link=app_link(path),
+                    link_label=link_label,
+                ),
+            )
+        )
+    except Exception:
+        # deliver() has already logged it and stored it for an admin to retry. It ends here so the
+        # tasks queued after this notice (the admin alert) still run.
+        return
+
+
+async def send_enquiry_to_owner(*, owner_name: str, owner_email: str, sender_name: str, listing_title: str) -> None:
+    await _send_notice(
+        to_name=owner_name,
+        to_email=owner_email,
+        subject=f"New enquiry: {listing_title}",
+        lines=[
+            f"{sender_name} sent an enquiry about your listing \"{listing_title}\".",
+            "Open your enquiries to accept or decline it.",
+        ],
+        path="/activity",
+        link_label="See your enquiries",
+    )
+
+
+async def send_enquiry_accepted(
+    *, buyer_name: str, buyer_email: str, owner_name: str, listing_title: str, interest_id: int
+) -> None:
+    await _send_notice(
+        to_name=buyer_name,
+        to_email=buyer_email,
+        subject=f"Enquiry accepted: {listing_title}",
+        lines=[f"{owner_name} accepted your enquiry about \"{listing_title}\". You can chat now."],
+        path=f"/chats/{interest_id}",
+        link_label="Open the chat",
+    )
+
+
+async def send_enquiry_declined(
+    *, buyer_name: str, buyer_email: str, owner_name: str, listing_title: str, reply: str | None
+) -> None:
+    lines = [f"{owner_name} declined your enquiry about \"{listing_title}\"."]
+    if reply:
+        lines.append(f"They said: {reply}")
+    await _send_notice(
+        to_name=buyer_name,
+        to_email=buyer_email,
+        subject=f"Enquiry declined: {listing_title}",
+        lines=lines,
+        path="/listings",
+        link_label="Browse other listings",
+    )
+
+
+async def send_new_message(
+    *, to_name: str, to_email: str, from_name: str, listing_title: str, interest_id: int
+) -> None:
+    await _send_notice(
+        to_name=to_name,
+        to_email=to_email,
+        subject=f"New message about {listing_title}",
+        lines=[f"{from_name} sent you a message about \"{listing_title}\"."],
+        path=f"/chats/{interest_id}",
+        link_label="Read it",
+    )
+
+
+async def send_code(*, name: str, email: str, code: str, reset: bool = False) -> None:
+    await deliver(
+        EmailMessage(
+            to_email=email,
+            to_name=name,
+            subject="Your InfyExchange password reset code" if reset else "Confirm your email for InfyExchange",
+            html=_templates.get_template("code.html").render(
+                name=name,
+                intro=(
+                    "Use this code to choose a new password:"
+                    if reset
+                    else "Use this code to confirm your email address:"
+                ),
+                code=code,
+                minutes=settings.email_code_minutes,
+            ),
+            store_on_failure=False,
+        )
+    )
+
+
+async def send_google_only_notice(*, name: str, email: str) -> None:
+    await _send_notice(
+        to_name=name,
+        to_email=email,
+        subject="Signing in to InfyExchange",
+        lines=[
+            "Someone asked to reset the password for this address.",
+            "Your account signs in with Google, so there is no password to reset. "
+            "Use \"Sign in with Google\". You can add a password later from your profile.",
+        ],
+        path="/login",
+        link_label="Go to login",
+    )
+
+
+async def send_digest(
+    *,
+    name: str,
+    email: str,
+    items: list[dict],
+    more: int,
+    unsubscribe_link: str | None,
+) -> None:
+    await deliver(
+        EmailMessage(
+            to_email=email,
+            to_name=name,
+            subject="New on InfyExchange today",
+            html=_templates.get_template("digest.html").render(
+                name=name,
+                items=items,
+                more=more,
+                browse_link=app_link("/listings"),
+                unsubscribe_link=unsubscribe_link,
+            ),
+            headers={"List-Unsubscribe": f"<{unsubscribe_link}>"} if unsubscribe_link else None,
         )
     )

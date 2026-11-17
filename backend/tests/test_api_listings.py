@@ -225,16 +225,16 @@ class TestCreateListing:
 
 class TestBrowseListings:
     def test_public_access_returns_only_active_unexpired(self, client, db_session):
-        """TC-API-LST-030 | AC-05.1 | T08 | business | anonymous callers see ACTIVE, unexpired listings only"""
+        """TC-API-LST-030 | AC-05.1 | T08 | business | anonymous callers see every ACTIVE listing, however old; sold, rented and unavailable ones are hidden"""
         owner = make_user(db_session)
         add_listing(db_session, owner, title="visible")
         add_listing(db_session, owner, title="sold", status=ListingStatus.SOLD)
         add_listing(db_session, owner, title="rented", status=ListingStatus.RENTED)
         add_listing(db_session, owner, title="unavailable", status=ListingStatus.UNAVAILABLE)
-        add_listing(db_session, owner, title="expired", expires_at=datetime.utcnow() - timedelta(seconds=1))
+        add_listing(db_session, owner, title="old", expires_at=datetime.utcnow() - timedelta(days=400))
         response = client.get(LISTINGS)
         assert response.status_code == 200
-        assert [item["title"] for item in response.json()] == ["visible"]
+        assert sorted(item["title"] for item in response.json()) == ["old", "visible"]
 
     def test_empty_marketplace_returns_empty_list(self, client):
         """TC-API-LST-031 | AC-05.1 | T08 | boundary | no listings: 200 with []"""
@@ -243,11 +243,12 @@ class TestBrowseListings:
         assert response.json() == []
 
     def test_search_matches_title_case_insensitively(self, client, db_session):
-        """TC-API-LST-032 | AC-05.2 | T08 | positive | search is a case-insensitive title substring"""
+        """TC-API-LST-032 | AC-05.2 | T08 | positive | search is case-insensitive and matches part of a word"""
         owner = make_user(db_session)
         add_listing(db_session, owner, title="Yonex Racket")
-        add_listing(db_session, owner, title="Football")
+        add_listing(db_session, owner, title="Football", category=ListingCategory.FOOTBALL)
         assert [i["title"] for i in client.get(LISTINGS, params={"search": "RACKET"}).json()] == ["Yonex Racket"]
+        assert [i["title"] for i in client.get(LISTINGS, params={"search": "yon"}).json()] == ["Yonex Racket"]
         assert client.get(LISTINGS, params={"search": "zzz"}).json() == []
 
     def test_category_type_condition_and_location_filters(self, client, db_session):
@@ -351,11 +352,9 @@ class TestListingDetail:
         assert response.json()["detail"] == "Listing not found"
 
     def test_expired_active_listing_is_404(self, client, db_session):
-        """TC-API-LST-052 | AC-06.1 | T08 | boundary | an ACTIVE listing past expires_at gives 404 'Listing has expired'"""
-        listing = add_listing(db_session, make_user(db_session), expires_at=datetime.utcnow() - timedelta(seconds=1))
-        response = client.get(f"{LISTINGS}/{listing.id}")
-        assert response.status_code == 404
-        assert response.json()["detail"] == "Listing has expired"
+        """TC-API-LST-052 | AC-06.1 | T08 | boundary | listings never expire: an old ACTIVE listing still opens"""
+        listing = add_listing(db_session, make_user(db_session), expires_at=datetime.utcnow() - timedelta(days=400))
+        assert client.get(f"{LISTINGS}/{listing.id}").status_code == 200
 
     def test_non_numeric_id_is_422(self, client):
         """TC-API-LST-053 | AC-06.1 | T08 | negative | a non-integer id is a validation error"""

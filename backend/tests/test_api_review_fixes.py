@@ -63,14 +63,14 @@ class TestReEnquiryAfterClosure:
         assert (reopened.deal_closed_at, reopened.returned_at, reopened.received_confirmed) == (None, None, None)
 
     def test_a_reopened_enquiry_notifies_the_owner_and_alerts_the_admin_again(self, client, db_session, brevo):
-        """TC-REV-002 | AC-09.1 | T10 | business | reopening behaves like a new enquiry: bell notification for the owner and one admin alert"""
+        """TC-REV-002 | AC-09.1 | T10 | business | reopening behaves like a new enquiry: bell notification and email for the owner, and one admin alert"""
         owner, _, rival, listing, _, _ = self._returned_loan(client, db_session)
         before_notes = db_session.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == owner.id))
         brevo.requests.clear()
         assert _enquire(client, rival, listing).status_code == 201
         after_notes = db_session.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == owner.id))
         assert after_notes == before_notes + 1
-        assert len(brevo.requests) == 1
+        assert sorted(r["json"]["to"][0]["email"] for r in brevo.requests) == sorted([owner.email, "admin@infyexchange.test"])
 
     def test_the_seven_day_clock_restarts_on_reopening(self, client, db_session):
         """TC-REV-003 | AC-14.1 | T15 | business | a buyer whose enquiry expired can enquire again, and that new enquiry expires 7 days after the new request, not at once"""

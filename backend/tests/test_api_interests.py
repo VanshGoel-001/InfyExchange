@@ -80,12 +80,10 @@ class TestCreateInterest:
         assert response.json()["detail"] == "This listing is no longer active"
 
     def test_expired_listing_is_refused(self, client, db_session):
-        """TC-API-INT-007 | AC-09.2 | T10 | boundary | an ACTIVE listing past expires_at gives 400 'expired'"""
+        """TC-API-INT-007 | AC-09.2 | T10 | boundary | listings never expire: an enquiry on an old ACTIVE listing is accepted"""
         owner, buyer = make_user(db_session), make_user(db_session)
         listing = add_listing(db_session, owner, expires_at=datetime.utcnow() - timedelta(seconds=1))
-        response = _send(client, buyer, listing)
-        assert response.status_code == 400
-        assert response.json()["detail"] == "This listing has expired"
+        assert _send(client, buyer, listing).status_code == 201
 
     def test_second_interest_by_same_user_conflicts(self, client, trio, db_session):
         """TC-API-INT-008 | AC-09.2, AC-19.1 | T10 | negative | repeating interest gives 409 and keeps a single row"""

@@ -247,16 +247,16 @@ class TestMarkReturned:
         assert _fresh(db_session, listing).status == ListingStatus.RENTED
 
     def test_an_item_lent_past_its_listing_expiry_is_renewed_on_return(self, client, db_session, owner):
-        """TC-API-ENQ-034 | AC-09.6 | T10 | business | a loan that outlasted the 30 days gets a fresh expiry so the Available item does not vanish"""
+        """TC-API-ENQ-034 | AC-09.6 | T10 | business | listings never expire: an item returned long after it was posted is Available and shows in browse again"""
         listing, _, _ = self._lent(client, db_session, owner)
         listing.expires_at = datetime.utcnow() - timedelta(days=3)
         db_session.commit()
         response = client.post(f"{LISTINGS}/{listing.id}/mark-returned", headers=auth_headers(owner))
         assert response.status_code == 200
-        assert _fresh(db_session, listing).expires_at > datetime.utcnow() + timedelta(days=20)
+        assert listing.id in [item["id"] for item in client.get(LISTINGS).json()]
 
     def test_cleanup_leaves_an_expired_item_that_is_still_lent_out(self, db_session, owner):
-        """TC-API-ENQ-035 | AC-19.3 | T14 | business | expiry cleanup deletes an expired ACTIVE listing but not one that is out on loan"""
+        """TC-API-ENQ-035 | AC-19.3 | T14 | business | the cleanup never deletes a listing, whether it is out on loan or simply old"""
         past = datetime.utcnow() - timedelta(days=1)
         lent = add_listing(db_session, owner, status=ListingStatus.RENTED, expires_at=past)
         active = add_listing(db_session, owner, expires_at=past)
@@ -264,8 +264,7 @@ class TestMarkReturned:
         cleanup_expired_data()
         db_session.expire_all()
         assert db_session.get(Listing, lent_id) is not None
-        assert db_session.get(Listing, active_id) is None
-
+        assert db_session.get(Listing, active_id) is not None
 
 class TestReceivedAnswer:
     def _closed(self, client, db, owner):
@@ -368,18 +367,25 @@ class TestNewEnquiry:
         assert note.interest_id == response.json()["id"]
 
     def test_only_the_enquiry_itself_sends_an_email(self, client, db_session, owner, brevo):
-        """TC-API-ENQ-072 | AC-09.4 | T10 | business | the admin alert is the only email in the flow: accepting, declining, chatting and closing send none"""
+        """TC-API-ENQ-072 | AC-09.4 | T10 | business | an enquiry emails the owner and alerts the admin; accepting, declining and the first message each email the other person; closing the deal sends none"""
         listing = add_listing(db_session, owner)
         buyer, other = make_user(db_session), make_user(db_session)
         first = client.post(f"{INTERESTS}/listing/{listing.id}", json={}, headers=auth_headers(buyer)).json()
         second = client.post(f"{INTERESTS}/listing/{listing.id}", json={}, headers=auth_headers(other)).json()
-        assert len(brevo.requests) == 2  # one alert per enquiry
+        sent_to = lambda: [request["json"]["to"][0]["email"] for request in brevo.requests]
+        assert sorted(sent_to()) == sorted([owner.email, "admin@infyexchange.test"] * 2)
 
+        brevo.requests.clear()
         client.patch(f"{INTERESTS}/{first['id']}/accept", headers=auth_headers(owner))
         client.post(f"{INTERESTS}/{first['id']}/messages", json={"body": "hello"}, headers=auth_headers(owner))
+        client.post(f"{INTERESTS}/{first['id']}/messages", json={"body": "are you there?"}, headers=auth_headers(owner))
         client.patch(f"{INTERESTS}/{second['id']}/reject", headers=auth_headers(owner))
+        # accepted -> buyer, first unread message -> buyer (the second is throttled), declined -> other
+        assert sent_to() == [buyer.email, buyer.email, other.email]
+
+        brevo.requests.clear()
         client.post(f"{INTERESTS}/{first['id']}/close-deal", headers=auth_headers(owner))
-        assert len(brevo.requests) == 2
+        assert brevo.requests == []
 
     def test_blocked_user_cannot_enquire_and_is_not_told_why(self, client, db_session, owner):
         """TC-API-ENQ-073 | AC-09.2 | T10 | negative | after the owner blocks someone their new enquiry is 403 with a neutral message"""

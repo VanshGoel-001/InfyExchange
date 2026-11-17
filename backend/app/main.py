@@ -13,6 +13,7 @@ from app.routers import (
     admin,
     auth,
     chat,
+    email,
     interests,
     listings,
     needs,
@@ -160,6 +161,7 @@ app.include_router(chat.router)
 app.include_router(notifications.router)
 app.include_router(needs.router)
 app.include_router(admin.router)
+app.include_router(email.router)
 
 
 from fastapi.exceptions import RequestValidationError
