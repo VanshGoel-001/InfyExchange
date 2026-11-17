@@ -10,6 +10,7 @@ export const LIMITS = {
   phoneInput: 25,
   password: [8, 100],
   title: [2, 150],
+  brand: [0, 60],
   location: [2, 100],
   description: [2, 2000],
   duration: [0, 100],
@@ -105,7 +106,6 @@ export const validateRegister = (v) =>
   compact({
     name: length(v.name, 'your name', LIMITS.name) || personName(v.name),
     email: email(v.email),
-    phone: phone(v.phone),
     password: password(v.password),
     confirm: !v.confirm ? 'Type the password again.' : v.confirm !== v.password ? 'The two passwords do not match.' : '',
     role: v.role ? '' : 'Choose your role.',
@@ -117,6 +117,29 @@ export const validateProfileDetails = (v) =>
     phone: phone(v.phone),
     role: v.role ? '' : 'Choose your role.',
     joining_date: joiningDate(v.joining_date),
+  });
+
+// The phone is asked for with the first post or enquiry (and can be changed from the profile), not at sign-up.
+export const phoneProblem = phone;
+export const validatePhoneOnly = (v) => compact({ phone: phone(v.phone) });
+
+const sixDigits = (value) => (/^[0-9]{6}$/.test(String(value ?? '').trim()) ? '' : 'Enter the 6-digit code from the email.');
+const repeated = (first, second) => (!second ? 'Type the password again.' : second !== first ? 'The two passwords do not match.' : '');
+
+export const validateForgot = (v) => compact({ email: email(v.email) });
+
+export const validateReset = (v) =>
+  compact({
+    code: sixDigits(v.code),
+    new_password: password(v.new_password),
+    confirm: repeated(v.new_password, v.confirm),
+  });
+
+export const validateNewPassword = (v, needsCurrent) =>
+  compact({
+    current_password: needsCurrent && !v.current_password ? 'Enter your current password.' : '',
+    new_password: password(v.new_password),
+    confirm: repeated(v.new_password, v.confirm),
   });
 
 export const validateProfileEdit = (v) =>
@@ -159,6 +182,7 @@ export async function readImageWidth(file) {
 export const validateListing = (v) =>
   compact({
     title: length(v.title, 'a name for the item', LIMITS.title),
+    brand: length(v.brand, 'the brand', LIMITS.brand),
     price: v.listing_type === 'SELL' || v.listing_type === 'RENT' ? amount(v.price, 'the price', { required: true }) : '',
     pickup_area_id: v.pickup_area_id ? '' : 'Choose a pickup area.',
     block_no: blockNo(v.block_no),

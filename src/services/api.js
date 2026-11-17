@@ -206,6 +206,21 @@ export const api = {
   // Profile
   completeProfile: (body, token) => request('/users/me/complete-profile', { method: 'POST', body, token }),
   updateProfile: (body, token) => request('/users/me', { method: 'PATCH', body, token }),
+  updatePhone: (phone, token) => request('/users/me/phone', { method: 'PATCH', body: { phone }, token }),
+  setPassword: (body, token) => request('/users/me/password', { method: 'POST', body, token }),
+  uploadAvatar: (file, token) => {
+    const body = new FormData();
+    body.append('image', file);
+    return request('/users/me/avatar', { method: 'POST', body, token });
+  },
+  deleteAvatar: (token) => request('/users/me/avatar', { method: 'DELETE', token }),
+
+  // Emailed 6-digit codes: confirming an address, and resetting a forgotten password.
+  sendVerification: (token) => request('/auth/resend-verification', { method: 'POST', token }),
+  verifyEmail: (code, token) => request('/auth/verify-email', { method: 'POST', body: { code }, token }),
+  forgotPassword: (email) => request('/auth/forgot-password', { method: 'POST', body: { email } }),
+  resetPassword: (body) => request('/auth/reset-password', { method: 'POST', body }),
+  unsubscribe: (token) => request('/email/unsubscribe', { method: 'POST', body: { token } }),
 
   // Listings
   listings: (query) => request(`/listings${query ? `?${new URLSearchParams(query)}` : ''}`),

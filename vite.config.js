@@ -97,6 +97,13 @@ function buildSpaHeaders(apiBase, googleSignIn) {
     '/index.html',
     '  Cache-Control: no-cache',
     '',
+    '# Only the static pages may appear in search results. Individual listings name a member and',
+    '# their item, and account pages are private, so both ask search engines not to index them.',
+    ...['/listings/*', '/chats/*', '/admin', '/profile', '/activity', '/my-listings', '/my-needs', '/unsubscribe', '/forgot-password'].flatMap((path) => [
+      path,
+      '  X-Robots-Tag: noindex',
+      '',
+    ]),
   ].join('\n');
 }
 

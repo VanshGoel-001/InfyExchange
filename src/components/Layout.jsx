@@ -5,9 +5,9 @@ import { useAuth } from "../context/AuthContext";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import NotificationBell from "./NotificationBell";
 import { SectionBoundary } from "./Section";
-import { Toast } from "./Ui";
+import { Avatar } from "./Ui";
 import logoSvg from "../assets/InfyExchange-logo-v2.svg";
-import { ROLES, formatDate, initials, labelOf } from "../utils/labels";
+import { ROLES, formatDate, labelOf } from "../utils/labels";
 export function Logo() {
   return (
     <Link to="/" className="logo">
@@ -67,7 +67,6 @@ export function Header() {
   if (phone) {
     return (
       <>
-        <Toast />
         <header>
           <Logo />
           <div className="header-tools">
@@ -94,10 +93,10 @@ export function Header() {
           {user ? (
             <>
               <div className="drawer-user">
-                <span className="avatar">{initials(user.name)}</span>
+                <Avatar src={user.avatar_url} name={user.name} />
                 <b>{user.name}</b>
               </div>
-              {user.profile_complete && (
+              {(
                 <div className="drawer-post">
                   <button type="button" className="primary" aria-expanded={postOpen} onClick={() => setPostOpen((open) => !open)}>
                     <I.Plus aria-hidden="true" /> Post
@@ -135,7 +134,6 @@ export function Header() {
 
   return (
     <>
-      <Toast />
       <header>
         <Logo />
         <nav>
@@ -150,7 +148,7 @@ export function Header() {
           </div>
         ) : (
           <div className="nav-actions account-actions">
-            {user.profile_complete && (
+            {(
               <details className="post-menu">
                 <summary className="primary">
                   <I.Plus /> Post
@@ -174,7 +172,7 @@ export function Header() {
                 aria-expanded={accountOpen}
                 onClick={() => setAccountOpen((x) => !x)}
               >
-                <span className="avatar">{initials(user.name)}</span>
+                <Avatar src={user.avatar_url} name={user.name} />
                 <b>{user.name}</b>
                 <I.ChevronDown />
               </button>
@@ -244,7 +242,7 @@ export function Sidebar() {
   if (user?.is_admin) navLinks.push([I.ShieldCheck, "Admin", "/admin"]);
   return (
     <aside className="side">
-      <div className="profile-pic">{initials(user?.name)}</div>
+      <Avatar src={user?.avatar_url} name={user?.name} className="profile-pic" />
       <b>{user?.name}</b>
       <small>
         {labelOf(ROLES, user?.role)}

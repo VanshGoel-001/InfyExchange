@@ -1,0 +1,6 @@
+# Individual listings and account pages carry a noindex header (see vite.config.js), so they are
+# not blocked here: a crawler has to be able to fetch a page to see that header.
+User-agent: *
+Allow: /
+
+Sitemap: https://infyexchange.pages.dev/sitemap.xml

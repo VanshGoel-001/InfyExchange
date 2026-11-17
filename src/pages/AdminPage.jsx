@@ -36,7 +36,8 @@ const TABS = [
 // What each tab can be narrowed by: [value, label] pairs. The value goes to the API as ?status= or ?status_filter=.
 const FILTERS = {
   users: [['', 'All'], ['active', 'Active'], ['deactivated', 'Deactivated']],
-  listings: [['', 'All'], ...LISTING_STATUSES.map((s) => [s.value, s.label])],
+  // "Due for review": listings never expire on their own, so an admin looks at the old ones and decides.
+  listings: [['', 'All'], ['review', 'Due for review'], ...LISTING_STATUSES.map((s) => [s.value, s.label])],
   needs: [['', 'All'], ...NEED_STATUSES.map((s) => [s.value, s.label])],
   removals: [['', 'All'], ...REMOVAL_REASONS.map((r) => [r.value, r.label])],
 };
@@ -146,7 +147,8 @@ export default function AdminPage() {
   const loadTab = async (name = tab, term = searchTerm, filter = filters[name]) => {
     const query = {};
     if (term.trim()) query.search = term.trim();
-    if (filter) query[{ users: 'status', removals: 'reason' }[name] ?? 'status_filter'] = filter;
+    if (name === 'listings' && filter === 'review') query.review = 'due';
+    else if (filter) query[{ users: 'status', removals: 'reason' }[name] ?? 'status_filter'] = filter;
     const params = Object.keys(query).length ? query : null;
     setError(null);
     if (name === 'overview') {
@@ -545,7 +547,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
               </div>
               {rows.listings.items.map((item) => (
                 <div className="table-row" key={item.id} style={{ '--cols': '2fr 1.2fr .8fr 1.2fr .7fr .8fr' }}>
-                  <b>{item.title} <small>{item.owner_name} · {item.owner_email}</small></b>
+                  <b>{item.title} {item.review_due && <Pill tone="pending">Due for review</Pill>} <small>{item.owner_name} · {item.owner_email}</small></b>
                   <small>{labelOf(CATEGORIES, item.category)} · {labelOf(LISTING_TYPES, item.listing_type)}</small>
                   <b>{formatPrice(item.price)}</b>
                   <span>

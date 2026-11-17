@@ -10,9 +10,9 @@ import { failureCopy } from '../utils/messages';
 import { ROLES } from '../utils/labels';
 import { SESSION_MESSAGE } from '../utils/messages';
 import { safeNext } from '../utils/redirect';
-import { LIMITS, normalizePhone, todayISO, validateLogin, validateRegister } from '../utils/validate';
+import { LIMITS, todayISO, validateLogin, validateRegister } from '../utils/validate';
 
-const REGISTER_FIELDS = ['name', 'email', 'phone', 'password', 'confirm', 'role', 'joining_date'];
+const REGISTER_FIELDS = ['name', 'email', 'password', 'confirm', 'role', 'joining_date'];
 
 export default function AuthPage({ register = false }) {
   const navigate = useNavigate();
@@ -33,7 +33,7 @@ export default function AuthPage({ register = false }) {
   });
 
   const form = useForm(
-    { name: '', email: '', phone: '', password: '', confirm: '', role: '', joining_date: '' },
+    { name: '', email: '', password: '', confirm: '', role: '', joining_date: '' },
     register ? validateRegister : validateLogin,
     // Login failures ("Invalid email or password") belong to the form, not to one field.
     register ? REGISTER_FIELDS : []
@@ -46,15 +46,14 @@ export default function AuthPage({ register = false }) {
       await api.register({
         name: values.name.trim(),
         email,
-        phone: normalizePhone(values.phone),
         password: values.password,
         role: values.role,
         joining_date: values.joining_date,
       });
     }
     await login({ email, password: values.password });
-    // The welcome email often lands in spam, so say where to look.
-    navigate(next, register ? { state: { toast: { title: 'Account created', message: "We've sent a welcome email to your inbox. If you don't see it, please check your spam or junk folder." } } } : undefined);
+    // Only what is true: the account exists and they are logged in. Posting needs a confirmed address.
+    navigate(next, register ? { state: { toast: { title: 'Account created', message: "You're logged in. Before your first post or enquiry we'll ask you to confirm your email with a code." } } } : undefined);
   });
 
   const continueWithGoogle = async (credential) => {
@@ -63,10 +62,7 @@ export default function AuthPage({ register = false }) {
     try {
       const profile = await loginWithGoogle(credential);
       const first = profile.name.split(' ')[0];
-      const toast = profile.profile_complete
-        ? { title: 'Signed in', message: `Welcome back, ${first}.` }
-        : { title: `Welcome, ${first}`, message: "You're signed in with Google. Add a few details to start posting listings and sending enquiries." };
-      navigate(profile.profile_complete ? next : '/complete-profile', { state: { toast } });
+      navigate(next, { state: { toast: { title: `Welcome, ${first}`, message: "You're signed in with Google." } } });
     } catch (err) {
       form.setFormError(failureCopy(toFailure(err), 'generic').text);
     } finally {
@@ -112,12 +108,6 @@ export default function AuthPage({ register = false }) {
               <input {...bind('email')} type="email" autoComplete="email" />
             </Field>
 
-            {register && (
-              <Field label="Phone number" error={error('phone')}>
-                <input {...bind('phone')} type="tel" inputMode="tel" autoComplete="tel" maxLength={LIMITS.phoneInput} />
-              </Field>
-            )}
-
             <Field label="Password" error={error('password')}>
               <PasswordInput
                 {...bind('password')}
@@ -147,6 +137,8 @@ export default function AuthPage({ register = false }) {
               </>
             )}
           </div>
+
+          {!register && <p className="forgot-link"><Link to="/forgot-password">Forgot your password?</Link></p>}
 
           <FormError failure={form.failure} onRetry={form.resubmit}>{form.formError}</FormError>
 

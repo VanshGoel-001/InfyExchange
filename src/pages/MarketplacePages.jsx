@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { CircleCheck, MapPin, Sparkles, Tag } from 'lucide-react';
+import { BadgeCheck, CircleCheck, MapPin, Sparkles, Tag } from 'lucide-react';
 import { Header } from '../components/Layout';
-import { Banner, Field, Flash, FormError, Pill } from '../components/Ui';
+import { Avatar, Banner, Field, Flash, FormError, PhoneField, Pill } from '../components/Ui';
+import VerifyEmail from '../components/VerifyEmail';
 import { ProductCard } from '../components/Cards';
 import Gallery from '../components/Gallery';
 import { SkeletonCard } from '../components/ErrorBoundary';
@@ -19,11 +20,10 @@ import {
   ROLES,
   formatDate,
   formatPrice,
-  initials,
   labelOf,
   toneOf,
 } from '../utils/labels';
-import { LIMITS, validateInterest } from '../utils/validate';
+import { LIMITS, normalizePhone, phoneProblem, validateInterest } from '../utils/validate';
 import { useAuth } from '../context/AuthContext';
 import { useForm } from '../hooks/useForm';
 
@@ -255,8 +255,15 @@ export function ListingsPage() {
             <div className="empty-block">
               {filtered ? (
                 <>
-                  <p>Nothing matches those filters.</p>
-                  <button type="button" className="outline" onClick={clear}>Clear filters</button>
+                  <p>No results.</p>
+                  <div className="button-row">
+                    <button type="button" className="outline" onClick={clear}>Clear filters</button>
+                    {!mine && (
+                      <Link className="primary" to={`/needs/new${params.get('search') ? `?title=${encodeURIComponent(params.get('search'))}` : ''}`}>
+                        Post a need for it
+                      </Link>
+                    )}
+                  </div>
                 </>
               ) : (
                 <>
@@ -274,14 +281,27 @@ export function ListingsPage() {
 
 function InterestPanel({ item, id }) {
   const navigate = useNavigate();
-  const { token, user } = useAuth();
+  const { token, user, refreshUser } = useAuth();
   const [sent, setSent] = useState(false);
-  const form = useForm({ message: '' }, validateInterest, ['message'], { context: 'enquiry' });
+  // Asked for once, with the first enquiry; after that the saved number is used.
+  const needsPhone = Boolean(user) && !user.phone;
+  const form = useForm(
+    { message: '', phone: '' },
+    (v) => ({ ...validateInterest(v), ...(needsPhone && phoneProblem(v.phone) ? { phone: phoneProblem(v.phone) } : {}) }),
+    ['message', 'phone'],
+    { context: 'enquiry' }
+  );
   const { bind, values, error } = form;
 
   const send = form.handleSubmit(async () => {
-    await api.createInterest(id, { message: values.message.trim() }, token, form.idempotencyKey());
+    await api.createInterest(
+      id,
+      { message: values.message.trim(), ...(needsPhone ? { phone: normalizePhone(values.phone) } : {}) },
+      token,
+      form.idempotencyKey()
+    );
     setSent(true);
+    if (needsPhone) refreshUser().catch(() => {});
   });
 
   if (user?.id === item.owner_id) {
@@ -315,12 +335,10 @@ function InterestPanel({ item, id }) {
     );
   }
 
-  if (user && !user.profile_complete) {
+  if (user && user.email_verified === false && !sent) {
     return (
       <div className="interest">
-        <h2>Finish your profile first</h2>
-        <p>We need your phone number and role before you can enquire about listings.</p>
-        <Link className="primary" to="/complete-profile">Finish profile</Link>
+        <VerifyEmail reason="Confirm your email address before you send an enquiry." />
       </div>
     );
   }
@@ -344,6 +362,7 @@ function InterestPanel({ item, id }) {
       <Field label="Message to the owner, optional" error={error('message')} hint={`${values.message.trim().length} / ${LIMITS.message[1]}`}>
         <textarea {...bind('message')} maxLength={LIMITS.message[1]} placeholder="e.g. Is it still available? Can I pick it up this evening?" />
       </Field>
+      {needsPhone && <PhoneField {...bind('phone')} error={error('phone')} label="Your phone number" />}
       <FormError failure={form.failure} onRetry={form.resubmit}>{form.formError}</FormError>
       <button className="primary" disabled={form.busy} aria-busy={form.busy}>
         {form.busy ? 'Sending…' : 'Send enquiry'}
@@ -420,6 +439,7 @@ export function DetailPage() {
 
   const specs = [
     [Tag, 'Category', labelOf(CATEGORIES, item.category)],
+    ...(item.brand ? [[BadgeCheck, 'Brand', item.brand]] : []),
     [Sparkles, 'Condition', labelOf(CONDITIONS, item.condition)],
     [MapPin, 'Pickup area', item.location],
     [CircleCheck, 'Availability', labelOf(LISTING_STATUSES, item.status)],
@@ -458,7 +478,7 @@ export function DetailPage() {
           <aside>
             <div className="panel posted">
               <h3>Posted by</h3>
-              <div className="large-avatar tiny">{initials(item.owner_name)}</div>
+              <Avatar src={item.owner_avatar_url} name={item.owner_name} className="large-avatar tiny" />
               <b>
                 {item.owner_name}
                 <small>{labelOf(ROLES, item.owner_role)}</small>

@@ -17,15 +17,14 @@ import {
   LISTING_STATUSES,
   OWNER_REMOVAL_REASONS,
   ROLES,
-  daysLeft,
   formatDate,
   formatPrice,
   hasChat,
-  initials,
   labelOf,
   toneOf,
 } from '../utils/labels';
 import { todayISO, validatePriceEdit, validateProfileEdit } from '../utils/validate';
+import { EmailCard, PasswordCard, PhoneRow, PhotoControl } from './ProfileSettings';
 
 function EditProfileForm({ user, token, onDone }) {
   const { setUser } = useAuth();
@@ -92,7 +91,7 @@ export function ProfilePage() {
             </h2>
             {saved && <p role="status" className="flash">{saved}</p>}
             <div className="personal-content">
-              <div className="large-avatar">{initials(user.name)}</div>
+              <PhotoControl />
               {editing ? (
                 <EditProfileForm
                   user={user}
@@ -109,20 +108,21 @@ export function ProfilePage() {
                     <p>{user.name}</p>
                     <small>Email</small>
                     <p>{user.email}</p>
-                    <small>Phone</small>
-                    <p>{user.phone}</p>
+                    <PhoneRow />
                   </div>
                   <div>
                     <small>Role</small>
-                    <p>{labelOf(ROLES, user.role)}</p>
+                    <p>{labelOf(ROLES, user.role) || 'Not added yet'}</p>
                     <small>Joined Infosys</small>
-                    <p>{formatDate(user.joining_date)}</p>
+                    <p>{user.joining_date ? formatDate(user.joining_date) : 'Not added yet'}</p>
                   </div>
                 </>
               )}
             </div>
-            {!editing && <p className="form-lead">You can change your role and joining date. Name, email and phone are fixed.</p>}
+            {!editing && <p className="form-lead">Edit changes your role and joining date. Your name and email are fixed.</p>}
           </div>
+          <EmailCard />
+          <PasswordCard />
         </section>
 
         <section>
@@ -313,7 +313,6 @@ export function MyListingsPage() {
               <ProductCard item={item} i={index} />
               <div className="my-item-status">
                 <Pill tone={toneOf(LISTING_STATUSES, item.status)}>{labelOf(LISTING_STATUSES, item.status)}</Pill>
-                {item.status === 'ACTIVE' && <small>{daysLeft(item.expires_at)}</small>}
               </div>
               {editing === item.id && (
                 <PriceEditor

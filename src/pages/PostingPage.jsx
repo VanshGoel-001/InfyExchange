@@ -1,18 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { Header } from '../components/Layout';
-import { Banner, Field, FormError, TipBox } from '../components/Ui';
+import { Banner, Field, FormError, PhoneField, TipBox } from '../components/Ui';
+import VerifyEmail from '../components/VerifyEmail';
 import { useAuth } from '../context/AuthContext';
 import { useForm } from '../hooks/useForm';
 import { api } from '../services/api';
 import { InlineError } from '../components/Section';
 import { useLoad } from '../hooks/useLoad';
 import { CATEGORIES, CONDITIONS, LISTING_TYPES, NEED_TYPES, RENT_UNITS } from '../utils/labels';
-import { IMAGE_TYPES, LIMITS, readImageWidth, validateListing, validateNeed } from '../utils/validate';
+import { IMAGE_TYPES, LIMITS, normalizePhone, phoneProblem, readImageWidth, validateListing, validateNeed } from '../utils/validate';
 
-const LISTING_FIELDS = ['title', 'category', 'listing_type', 'price', 'price_unit', 'condition', 'pickup_area_id', 'block_no', 'description', 'images'];
-const NEED_FIELDS = ['title', 'category', 'need_type', 'budget', 'duration', 'location', 'description'];
+const LISTING_FIELDS = ['phone', 'brand', 'title', 'category', 'listing_type', 'price', 'price_unit', 'condition', 'pickup_area_id', 'block_no', 'description', 'images'];
+const NEED_FIELDS = ['phone', 'title', 'category', 'need_type', 'budget', 'duration', 'location', 'description'];
 
 const size = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
@@ -36,12 +37,18 @@ function ChoiceGroup({ legend, name, options, value, onChange }) {
 
 export default function PostingPage({ need = false }) {
   const navigate = useNavigate();
-  const { token } = useAuth();
+  const { token, user, refreshUser } = useAuth();
   const abortRef = useRef(null);
+  const [params] = useSearchParams();
+  // Asked for once, with the first post; after that the saved number is used.
+  const needsPhone = !user.phone;
 
   const form = useForm(
     {
-      title: '',
+      // "Post a need" from an empty search arrives with what was searched for.
+      title: need ? (params.get('title') || '').slice(0, LIMITS.title[1]) : '',
+      brand: '',
+      phone: '',
       category: '',
       listing_type: 'SELL',
       need_type: 'BUY',
@@ -60,6 +67,7 @@ export default function PostingPage({ need = false }) {
     (v) => ({
       ...(need ? validateNeed(v) : validateListing(v)),
       ...(v.category ? {} : { category: 'Choose a category.' }),
+      ...(needsPhone && phoneProblem(v.phone) ? { phone: phoneProblem(v.phone) } : {}),
       ...(!need && !v.condition ? { condition: 'Choose the item’s condition.' } : {}),
     }),
     need ? NEED_FIELDS : LISTING_FIELDS,
@@ -124,11 +132,14 @@ export default function PostingPage({ need = false }) {
           budget: Number(v.budget || 0),
           location: v.location.trim(),
           description: v.description.trim(),
+          ...(needsPhone ? { phone: normalizePhone(v.phone) } : {}),
         },
         token,
         signal,
         form.idempotencyKey()
       );
+      // Before leaving the page: a page change cancels reads that are still waiting.
+      if (needsPhone) await refreshUser().catch(() => {});
       navigate('/my-needs', { state: { notice: 'Your need is posted. Other trainees can now see it.' } });
       return;
     }
@@ -143,9 +154,12 @@ export default function PostingPage({ need = false }) {
     data.append('pickup_area_id', v.pickup_area_id);
     if (v.block_no.trim()) data.append('block_no', v.block_no.trim());
     data.append('description', v.description.trim());
+    if (v.brand.trim()) data.append('brand', v.brand.trim());
+    if (needsPhone) data.append('phone', normalizePhone(v.phone));
     v.images.forEach((file) => data.append('images', file));
 
     const created = await api.createListing(data, token, signal, form.idempotencyKey());
+    if (needsPhone) await refreshUser().catch(() => {});
     navigate(`/listings/${created.id}`, { state: { notice: 'Your listing is live. Other trainees can now find it.' } });
   });
 
@@ -166,6 +180,9 @@ export default function PostingPage({ need = false }) {
           kind={need ? 'need' : 'sports'}
         />
         <div className="post-layout">
+          {user.email_verified === false ? (
+            <div className="form-card"><VerifyEmail reason={`Confirm your email address before you post a ${need ? 'need' : 'listing'}.`} /></div>
+          ) : (
           <form className="form-card" onSubmit={submit} noValidate>
             <h2>{need ? 'What do you need?' : 'About your item'}</h2>
 
@@ -176,6 +193,12 @@ export default function PostingPage({ need = false }) {
                 placeholder={need ? 'e.g. Badminton racket for a week' : 'e.g. Yonex Badminton Racket'}
               />
             </Field>
+
+            {!need && (
+              <Field label="Brand, optional" error={error('brand')}>
+                <input {...bind('brand')} maxLength={LIMITS.brand[1]} placeholder="e.g. Yonex" />
+              </Field>
+            )}
 
             <Field label="Category" required error={error('category')}>
               <select {...bind('category')}>
@@ -311,12 +334,15 @@ export default function PostingPage({ need = false }) {
               </ul>
             )}
 
+            {needsPhone && <PhoneField {...bind('phone')} error={error('phone')} label="Your phone number" />}
+
             <FormError failure={form.failure} onRetry={form.resubmit}>{form.formError}</FormError>
 
             <button className="primary submit" disabled={form.busy} aria-busy={form.busy}>
               {form.busy ? 'Posting…' : need ? 'Post need' : 'Post listing'}
             </button>
           </form>
+          )}
 
           <aside>
             <TipBox listing={!need} />

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Check, CircleCheck, Eye, EyeOff, Plus, X } from 'lucide-react';
 import { InlineError } from './Section';
+import { initials } from '../utils/labels';
+import { LIMITS, normalizePhone } from '../utils/validate';
 
 const BANNER_ART = { need: '💭 🏸 🏓', activity: '📋 🤝 💬', sports: '🏸 ⚽ 🏓' };
 
@@ -48,6 +50,28 @@ export function Field({ label, error, hint, required, children }) {
   );
 }
 
+/** A member's photo, or their initials when they have none. `className` sets the size and shape. */
+export function Avatar({ src, name, className = 'avatar' }) {
+  return <span className={`${className}${src ? ' has-photo' : ''}`}>{src ? <img src={src} alt="" loading="lazy" /> : initials(name)}</span>;
+}
+
+/**
+ * Indian mobile number with a fixed +91. Spread a form's bind('phone') into it. It stays quiet while the person
+ * types: the hint appears with the first digit, a tick when the number is complete, an error only after they leave.
+ */
+export function PhoneField({ error, label = 'Phone number', ...input }) {
+  const valid = /^[6-9][0-9]{9}$/.test(normalizePhone(input.value));
+  return (
+    <Field label={label} required error={error} hint={input.value ? 'Use a number you answer. It helps deals close faster.' : undefined}>
+      <span className="phone-input">
+        <span aria-hidden="true">+91</span>
+        <input {...input} type="tel" inputMode="tel" autoComplete="tel-national" maxLength={LIMITS.phoneInput} placeholder="10-digit mobile number" />
+        {valid && !error && <Check className="phone-ok" aria-label="Looks right" />}
+      </span>
+    </Field>
+  );
+}
+
 /** Password input with a show/hide toggle that sits inside the box and never overlaps the text. */
 export function PasswordInput({ autoComplete, ...props }) {
   const [visible, setVisible] = useState(false);
@@ -87,6 +111,7 @@ const TOAST_MS = 12000;
  *   navigate(path, { state: { toast: { title, message } } })
  * It slides in, counts down on a thin bar (hovering or focusing it pauses the countdown), and can be closed.
  * The history entry is cleared so a page refresh does not show it again.
+ * Mounted once, above the routes (App.jsx): inside a page it was lost whenever that page's header remounted.
  */
 export function Toast() {
   const { state, pathname } = useLocation();

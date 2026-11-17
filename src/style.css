@@ -5332,3 +5332,116 @@ button.stat-main:hover b {
 .gallery-thumbs .photo-fallback {
   font-size: 24px
 }
+
+
+/* Profile photos fill the same circle the initials sit in */
+.avatar.has-photo,
+.profile-pic.has-photo,
+.large-avatar.has-photo {
+  overflow: hidden;
+  padding: 0
+}
+
+.avatar img,
+.profile-pic img,
+.large-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover
+}
+
+.photo-control {
+  display: grid;
+  gap: 8px;
+  justify-items: center
+}
+
+/* Phone number field: fixed +91, a tick when the number is complete */
+.phone-input {
+  display: flex;
+  align-items: center;
+  gap: 8px
+}
+
+.phone-input>span {
+  color: #586274;
+  font-weight: 600
+}
+
+.phone-input input {
+  flex: 1;
+  min-width: 0
+}
+
+.phone-ok {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: #0b7a46
+}
+
+/* Confirm-your-email box and the profile settings cards */
+.verify-email,
+.inline-editor {
+  display: grid;
+  gap: 10px
+}
+
+.verify-email h2 {
+  margin: 0
+}
+
+.settings-card {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px
+}
+
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer
+}
+
+.check-row input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0
+}
+
+.check-row small {
+  display: block;
+  color: #667184
+}
+
+.forgot-link {
+  margin: -4px 0 0;
+  font-size: 14px;
+  text-align: right
+}
+
+
+/* Profile details: links inside the new phone, photo and reset controls sit in the text, not floated */
+.personal-content p .link-button,
+.photo-control .link-button,
+.switch .link-button {
+  float: none
+}
+
+.personal-content p .link-button {
+  margin-left: 8px
+}
+
+.photo-control .button-row {
+  align-items: center;
+  justify-content: center
+}
+
+@media(min-width:1251px) {
+  .profile-dashboard .personal-content {
+    grid-template-columns: 150px minmax(0, 1.5fr) minmax(0, 1fr)
+  }
+}
