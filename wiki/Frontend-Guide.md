@@ -162,3 +162,14 @@ The `infyexchange:spa-headers` plugin (build only) writes `_headers` after bundl
 - **Never render user content as HTML.** The app relies on React's default escaping; the CSP does not allow inline scripts, but the JWT sits in `localStorage` so an XSS bug would still expose it.
 - Dates are shown with `toLocaleDateString()`; server values are UTC.
 - Currency is hard-coded as `₹` (whole numbers).
+
+## Accounts release
+
+- `components/Ui.jsx`: `PhoneField` (fixed +91, quiet validation; spread `bind('phone')` into it) and `Avatar` (photo or initials). `Toast` is mounted once in `App.jsx`, above the routes.
+- `components/VerifyEmail.jsx`: the "confirm your email" box, shown in place of the posting form and the enquiry box while `user.email_verified` is false.
+- `pages/ProfileSettings.jsx`: photo, phone (with changes left), password and email cards on the profile page.
+- `pages/AccessPages.jsx`: `/forgot-password` and `/unsubscribe`.
+- There is no profile gate: `Protected` only checks login (and admin). `/complete-profile` redirects to `/profile`.
+- The phone field appears in the listing form, the need form and the enquiry box only while `user.phone` is empty; after a successful post `refreshUser()` hides it for good.
+- `AuthContext` adds `refreshUser()` and `replaceToken(token)` (a password change answers with a new token).
+- SEO: `public/robots.txt`, `public/sitemap.xml` (static pages only), meta and Open Graph tags in `index.html`, and `X-Robots-Tag: noindex` for listing detail and account pages, generated into `dist/_headers`. Not verified: that a `_headers` path rule applies to routes served through the SPA fallback; check after deploy.

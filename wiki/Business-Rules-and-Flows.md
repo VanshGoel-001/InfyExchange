@@ -146,3 +146,15 @@ Both listing and need creation look for an identical record from the same user i
 | Quiet chat | one reminder after 48 hours | `CHAT_INACTIVITY_REMINDER_HOURS` |
 | Token lifetime | 7 days | `ACCESS_TOKEN_EXPIRE_MINUTES=10080` |
 | Public page size | default 20, max 100 | routers |
+
+## Accounts, phone and email (revision `j6a4e1b85d39`)
+
+- **Sign-up asks for less.** Name, email, password, role and joining date. No phone. Google sign-up needs nothing more: there is no "complete your profile" step, and role and joining date can be added from the profile at any time.
+- **Phone with the first post.** The first listing, need or enquiry shows a phone field. The number is saved (not verified) and never asked for again. From the profile it can be changed twice; every change is kept in `phone_history`.
+- **Confirm the email before posting.** A password account confirms its address with a 6-digit code before its first post or enquiry. The code is sent when the member asks for it, works for 10 minutes and burns after 5 wrong guesses. Google accounts and members from before this release are already confirmed.
+- **Forgotten password.** Email, then the code and a new password on the same page. Nothing secret is in the address bar. The answer never says whether an address has an account. Every other session is signed out.
+- **Listings never expire.** A listing stays until its owner or an admin removes it. Listings older than `LISTING_EXPIRY_DAYS` appear in the admin "Due for review" filter. Needs still expire after `NEED_EXPIRY_DAYS`.
+- **Emails between members.** The listing owner is emailed about a new enquiry; the buyer when it is accepted or declined; either person for the first unread chat message (the same throttle as the bell). These emails never contain an email address, a phone number or chat text. The admin alert is unchanged. A failed member email is stored for an admin and never stops the action.
+- **Daily digest.** Off until `DIGEST_ENABLED` is set and a scheduled job runs `python -m app.run_digest`. It goes at most once a day to members who kept it on, confirmed their email and were seen in the last 30 days, and only when someone else posted something new. The email has an unsubscribe link; the profile has a switch.
+- **Search.** Every word must match the title, description, brand, pickup place or a category word ("tt" finds table tennis). An empty result offers "Post a need for it", which opens the need form with the search text as the title.
+- **Profile photo.** Optional. Cropped to a small square; shown next to the member's name.

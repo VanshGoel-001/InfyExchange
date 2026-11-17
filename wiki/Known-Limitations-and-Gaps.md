@@ -6,13 +6,13 @@ Findings from reading the code and docs for this wiki. Each item is marked **Ver
 
 | Limitation | Detail |
 | --- | --- |
-| No password change, password reset or account deletion | Verified: no such endpoints. Profile editing exists but only for role and joining date (`PATCH /users/me`); name, email and phone are fixed |
-| No email verification | Verified |
+| No account deletion | Password change and reset exist. Name and email are fixed; the phone can be changed twice |
+| Phone numbers are not verified | The email is confirmed with a code before posting; the phone is collected but never checked, so someone can hold a number they do not own (only an admin database edit frees it) |
 | Needs have no response workflow | Need cards are display-only (the non-functional "I can help" button was removed). The API has no endpoint for responding to a need, and contact details are only ever revealed for accepted listing enquiries. The UI points helpers to "post it as an item" |
 | Needs cannot be edited or deleted from the UI | The API has `DELETE /needs/{id}`, but `api.js` has no wrapper and **My requests** is read-only. `FULFILLED`/`CLOSED` statuses are unreachable |
-| No way to renew a listing | Expires after 30 days; must be reposted |
+| Listings never expire | Nothing is removed on its own, so database and Cloudinary storage only grow. Admins review old listings in "Due for review" |
 | Owners can edit only the price | By design: everything else is locked once posted. To change anything else, delete and repost |
-| Email is limited to a welcome message and an admin alert | By design. Sellers and buyers are told of enquiries, replies and messages through the bell only, so someone who never opens the site learns nothing. Google sign-up gets no welcome email |
+| The daily digest is off by default | Members are emailed about enquiries, replies and the first unread message. The digest needs `DIGEST_ENABLED` and a scheduled job, neither of which is set up |
 | Chat is polled, not pushed | The open chat asks every 4 s (the bell every 30 s). Fine at this scale; many simultaneous chats would need WebSockets and shared state. No attachments, and messages cannot be edited or deleted |
 | Some removals are silent for enquirers | An admin deleting a listing now tells the owner (with the reason) and everyone with an open enquiry. The expiry cleanup and deactivating a member still remove enquiries without telling the people in them |
 | Gmail-only registration by default | Configurable via `ALLOWED_EMAIL_DOMAINS` |
@@ -24,7 +24,7 @@ Findings from reading the code and docs for this wiki. Each item is marked **Ver
 | 5 | **Non-active listings are publicly readable by ID** | `get_listing_detail` only hides *expired ACTIVE* rows | `SOLD`/`RENTED`/`UNAVAILABLE` (including admin-unlisted) listings remain visible to anyone who knows the ID |
 | 7 | **Duplicate-guard returns `201` with the existing record** | `create_listing`, `create_need` | Harmless but surprising; clients cannot tell a replay from a new record |
 | 8 | **Registration reveals whether an email/phone exists** (`409` messages) | `routers/auth.py` | Account enumeration; mitigated only by the 5/min/IP limit |
-| 9 | **Search wildcards are not escaped** | `ILIKE f"%{search}%"` | `%` and `_` in input act as wildcards (not an injection risk) |
+| 9 | **Search wildcards are escaped for listings only** | `routers/needs.py`, `routers/admin.py` | The needs and admin searches still treat `%` and `_` as wildcards (not an injection risk) |
 | 10 | **Naive UTC timestamps via `datetime.utcnow()`** | models, routers, cleanup | Deprecated since Python 3.12 (warnings are filtered in `pytest.ini`); API output has no timezone designator |
 | 11 | **Unreachable enum values** | `NeedStatus.FULFILLED`/`CLOSED` can never be set through the API | Cosmetic |
 | 12 | **Admin status change takes `status` as a query parameter** | `change_listing_status` | Works (the SPA does it) but unusual for a `PATCH`; the status shows in access logs |
@@ -43,7 +43,7 @@ Findings from reading the code and docs for this wiki. Each item is marked **Ver
 | Background jobs inside web instances | The expiry cleanup (daily) and the enquiry maintenance job (hourly: 7-day pending expiry, 48-hour reminder) run in each instance's lifespan. With request-based CPU allocation or scale-to-zero they may not run on schedule, so reminders and expiries slip (*Inference*). `run_cleanup.py` runs both once; prefer a scheduled job for it. On PostgreSQL the maintenance job takes an advisory lock so several instances do not duplicate reminders; that branch cannot be tested on SQLite |
 | **Startup migrations and background jobs run in every environment** | `main.py` lifespan | `ENVIRONMENT=production` only makes a *failed* migration fatal. A developer machine whose `backend/.env` holds the production URLs applies migrations and runs the cleanup and maintenance jobs against production on every start, and `uvicorn --reload` repeats that on each saved `.py` file. Keep production URLs out of `.env`; consider an opt-in setting for migrations and jobs outside production |
 | Three migration tests open a real connection | `tests/conftest.py` does not override `DATABASE_URL_UNPOOLED` | `TC-SVC-MIG-004` to `006` call `apply_migrations()` with `upgrade` patched but still open an engine and take an advisory lock on whatever `.env` names. Run pytest with `DATABASE_URL_UNPOOLED=""` until this is fixed |
-| Email addresses are not verified | Anyone can register an address they do not own, which triggers a welcome email to it (limited by the 5/min/IP register limit). Failed emails keep the recipient and body for up to 30 days |
+| Unconfirmed sign-ups | Anyone can register an address they do not own, which triggers a welcome email to it (limited by the register limit). Such an account cannot post or enquire until the address is confirmed |
 | Audit coverage | Only admin actions are audited (now including retrying or discarding a failed email). Removed listings and needs are recorded separately in `removals` (who, when, why; kept 90 days). Deal closures, interest decisions, reports, blocks and contact reveals are not recorded in `audit_logs` (some appear in logs) |
 | Pages deployment branch | The Pages workflow always deploys with `--branch=deploy/neon-cloudrun-cloudflare-pages`; depending on the Pages project's production-branch setting this may be a *preview* deployment (*Inference / verify*) |
 | Sync SQLAlchemy in threadpool | Fine at this scale; heavy traffic would need tuning of pools and thread limits |

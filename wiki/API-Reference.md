@@ -44,7 +44,15 @@ Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json` – **availabl
 | POST | `/api/auth/google` | – | `login` (IP) | Sign in / sign up with a Google ID token |
 | GET | `/api/auth/me` | user | – | Current user |
 | GET | `/api/users/me` | user | – | Current user (same payload) |
-| POST | `/api/users/me/complete-profile` | user | – | One-time phone, role, joining date for Google-created accounts |
+| POST | `/api/users/me/complete-profile` | user | – | Role and joining date for an account without them (kept for older clients; `PATCH /users/me` does the same) |
+| PATCH | `/api/users/me/phone` | user | `action` | Save the first phone number, or change it (twice at most) |
+| POST | `/api/users/me/password` | user | `action` | Change the password, or add a first one to a Google account |
+| POST, DELETE | `/api/users/me/avatar` | user | `action` | Set, replace or remove the profile photo |
+| POST | `/api/auth/resend-verification` | user | `action` | Email a 6-digit code to confirm the address |
+| POST | `/api/auth/verify-email` | user | `action` | Confirm the address with the code |
+| POST | `/api/auth/forgot-password` | public | `code`, 3/hour per address | Email a password reset code |
+| POST | `/api/auth/reset-password` | public | `code` | Set a new password with the code |
+| POST | `/api/email/unsubscribe` | public (signed token) | `code` | Stop the daily digest |
 | PATCH | `/api/users/me` | user | – | Change role and/or joining date |
 | GET | `/api/users/me/summary` | user | – | Activity counters |
 | POST | `/api/listings` | user | `create-listing` | Create listing (+ images) |
@@ -384,6 +392,20 @@ Emails the provider refused are stored (already rendered) until an admin decides
 - Unresolved rows are removed by the daily cleanup after 30 days (they hold an address and a message body).
 
 ### Audit log
+
+**Accounts (revision `j6a4e1b85d39`).**
+
+- **No profile gate.** Role and joining date are optional. `UserResponse` adds `phone_edits_left`, `email_verified`, `has_password`, `avatar_url`, `digest_opt_in`; `profile_complete` only says whether role and joining date are filled in.
+- **Phone, inline.** `POST /auth/register` no longer needs `phone`. `POST /listings` (form field `phone`), `POST /needs` and `POST /interests/listing/{id}` (JSON `phone`) accept a phone that is read only when the member has none: it is validated, saved with a `phone_history` row and reused afterwards. Missing: `422 "phone: ..."`. Used by another account: `409`. A request refused for any other reason saves no number.
+- **`PATCH /users/me/phone` `{phone}`** → `{phone, edits_left}`. The first number is free; then two changes (`403` after that); the same number costs nothing; `409` if taken.
+- **Confirmed email.** Posting and enquiring answer `403 "Confirm your email address first."` until confirmed (unless `REQUIRE_EMAIL_VERIFICATION=false`). `POST /auth/resend-verification` → `{sent, verified}` (`429` within a minute of the last code). `POST /auth/verify-email` `{code}` → `UserResponse`; a wrong or expired code is `422 "code: ..."`, and 5 wrong guesses burn the code.
+- **Password reset.** `POST /auth/forgot-password` `{email}` always answers `200` with the same message. `POST /auth/reset-password` `{email, code, new_password}` → `200`, or `422 "code: ..."`. A reset or change signs out every token issued before it.
+- **`POST /users/me/password`** `{current_password?, new_password}` → a fresh `TokenResponse`. The current password is required when one exists.
+- **`POST /users/me/avatar`** (multipart `image`, same type, size and content checks as listing photos) and **`DELETE /users/me/avatar`** → `UserResponse`. Avatars appear as `owner_avatar_url` (listings), `interested_user_avatar_url` (enquiries), `other_avatar_url` (chat) and `user_avatar_url` (needs).
+- **`PATCH /users/me`** also accepts `digest_opt_in`.
+- **`POST /email/unsubscribe`** `{token}` → `200`, or `400` for a token we did not sign.
+
+**Listings.** They never expire: `GET /listings`, `GET /listings/{id}` and enquiries ignore `expires_at`. `GET /listings?search=` matches every word (part of a word, any case) against title, description, brand, location and category synonyms; `%` and `_` are ordinary characters. Listings have an optional `brand` (60 characters). `GET /admin/listings?review=due` lists listings older than `LISTING_EXPIRY_DAYS`, oldest first, and every admin listing item has `review_due`.
 
 **Idempotency.** `POST /listings`, `POST /needs`, `POST /interests/listing/{id}` and `POST /interests/{id}/messages` accept an optional `Idempotency-Key` header (16-64 letters, digits, `-`, `_`; also allowed by CORS). The same key from the same member answers with the first result (same status and body, nothing created again) for 24 hours. A request that failed frees its key. A key reused for a different action is `422`; a key whose first request is still running is `409` ("still being processed"); a replay whose item has since been removed is `409`. Requests without the header behave as before.
 

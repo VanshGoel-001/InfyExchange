@@ -62,7 +62,7 @@ There is no frontend test runner or linter. **Before saying a change works:** ba
 ```
 src/                 React 19 + Vite 8. pages/ (screens) · components/ · hooks/useForm.js · context/AuthContext.jsx · services/api.js · utils/ (labels.js = enum to text, validate.js = form rules, filters.js)
 backend/app/         routers/ (HTTP + business rules) · models/ · schemas/ · services/ · dependencies.py · middleware.py · config.py · main.py
-backend/alembic/     eight revisions: ee1edd3df3f3 -> b7c41d9e5a20 -> c3a8f1d27b64 (enquiry flow, chat, bell) -> d5b2e9a14c70 (failed emails) -> e7a3c1d94b52 (pickup areas) -> f2c9a6b17d34 (notification fields) -> h4e2c9f63b17 (notification expiry) -> i5f3d0a74c28 (idempotency keys, removal record)
+backend/alembic/     nine revisions: ee1edd3df3f3 -> b7c41d9e5a20 -> c3a8f1d27b64 (enquiry flow, chat, bell) -> d5b2e9a14c70 (failed emails) -> e7a3c1d94b52 (pickup areas) -> f2c9a6b17d34 (notification fields) -> h4e2c9f63b17 (notification expiry) -> i5f3d0a74c28 (idempotency keys, removal record) -> j6a4e1b85d39 (accounts: phone history, email codes, digest, avatars, brand)
 backend/tests/       conftest.py swaps in SQLite and disables the lifespan; tests/support.py = builders. New tests carry TC-/AC-/T ids in docstrings
 test.md              Test plan (generated tables mirror those docstrings; derived baseline, not approved)
 docs/security/       threat model, runbook, pipeline, asset inventory, acceptance criteria, test plan
@@ -82,7 +82,10 @@ Where to look for what: endpoints & rules → `wiki/API-Reference.md`; tables �
 - Never log or return passwords, tokens, DB URLs, Cloudinary secrets, or stack traces. Error `detail` strings are user-facing – keep them generic for server faults.
 - JWT decoding keeps the algorithm pinned; password hashing stays Argon2id. CORS origins stay an explicit list – never `*`.
 - Admin mutations call `log_admin_action(...)` before `db.commit()`.
-- Google sign-in (`POST /auth/google`) verifies the ID token server-side (RS256 pinned, audience, issuer, `email_verified`) and **never auto-merges** with an existing password account. Accounts without phone/role/joining date can browse but cannot post or send enquiries (`get_complete_user`).
+- One-time codes (`services/email_codes.py`) are stored only as a keyed hash, expire in minutes, burn after 5 wrong guesses, and their emails are never written to `failed_emails`. A password change or reset sets `pwd_changed_at`; tokens issued before it are refused.
+- Emails between members (enquiry, accepted, declined, new message, digest) never contain an email address, a phone number or chat text.
+- Listings never expire or get deleted automatically: only the owner or an admin removes one. Needs still expire (`NEED_EXPIRY_DAYS`).
+- Google sign-in (`POST /auth/google`) verifies the ID token server-side (RS256 pinned, audience, issuer, `email_verified`) and **never auto-merges** with an existing password account. There is no profile gate: role and joining date are optional. Posting and enquiring need a confirmed email (`require_verified_email`; Google accounts start confirmed, others confirm with an emailed 6-digit code) and a phone number, which is collected inline with the first post or enquiry (`services/phone.py`, never verified, two changes).
 - Secrets live in Google Secret Manager / local `.env` (git-ignored). Never commit `.env`, tokens, or connection strings; never put secrets in `VITE_*` (they're public).
 - Uploads: keep the type + size + magic-byte checks; images are 5 max, 5 MB each.
 

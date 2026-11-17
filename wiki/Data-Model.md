@@ -1,6 +1,6 @@
 # Data Model
 
-Fourteen tables, all defined with SQLAlchemy 2 declarative models in `backend/app/models/`. Revisions: `ee1edd3df3f3` initial schema (2026-10-19) → `b7c41d9e5a20` Google sign-in → `c3a8f1d27b64` enquiry deal flow, chat, notifications, blocks, reports → `d5b2e9a14c70` failed emails → `e7a3c1d94b52` pickup areas → `f2c9a6b17d34` notification actor, listing title and detail → `h4e2c9f63b17` notification expiry → `i5f3d0a74c28` idempotency keys and removal record.
+Sixteen tables, all defined with SQLAlchemy 2 declarative models in `backend/app/models/`. Revisions: `ee1edd3df3f3` initial schema (2026-10-19) → `b7c41d9e5a20` Google sign-in → `c3a8f1d27b64` enquiry deal flow, chat, notifications, blocks, reports → `d5b2e9a14c70` failed emails → `e7a3c1d94b52` pickup areas → `f2c9a6b17d34` notification actor, listing title and detail → `h4e2c9f63b17` notification expiry → `i5f3d0a74c28` idempotency keys and removal record → `j6a4e1b85d39` accounts (phone history, email codes, digest, avatars) and listing brand.
 
 ## Entity-relationship diagram
 
@@ -187,6 +187,22 @@ Mirror of listings for requests: `user_id`, `title`, `category` (shares the `lis
 ### `idempotency_keys`
 One row per remembered write: `user_id` (FK, cascade), `key` (16-64 chars), `scope` (`listing.create`, `need.create`, `interest.create:<listing id>`, `message.send:<enquiry id>`), `resource_id` (what the first attempt created; empty only while it is still running), `created_at`. Unique on (`user_id`, `key`). Rows are claimed and completed in the same transaction as the write; the daily cleanup deletes rows older than `IDEMPOTENCY_KEY_HOURS` (24).
 
+### `phone_history`
+One row per phone number saved or changed: `user_id` (FK, cascade), `old_phone` (empty for the first number), `new_phone`, `changed_at`. Lets an admin trace a disputed number; numbers are never verified.
+
+### `email_codes`
+One live 6-digit code per member and purpose (`verify_email`, `reset_password`): `user_id` (FK, cascade), `purpose`, `code_hash` (HMAC-SHA256 with the server secret, never the code), `expires_at`, `attempts`, `created_at`. Unique on (`user_id`, `purpose`). Deleted when used, when expired, or after 5 wrong guesses.
+
+### New columns in `j6a4e1b85d39`
+- `users.phone_edit_count` (default 0) and `phone_updated_at`: the first number is free, then two changes.
+- `users.email_verified_at`: set by the emailed code, by Google sign-up, or by a password reset. The migration sets it to `created_at` for every existing member.
+- `users.pwd_changed_at`: tokens issued before it are refused.
+- `users.last_seen_at`: updated at most once an hour.
+- `users.digest_opt_in` (default true) and `last_digest_at`.
+- `users.avatar_url` and `avatar_public_id`.
+- `listings.brand` (optional, 60 characters).
+- `users.phone` is now empty until the first post or enquiry; `role` and `joining_date` are optional.
+
 ### `removals`
 One row per listing or need that is gone: `kind` (`LISTING`/`NEED`), `item_id` (the id it had; not a foreign key), `title`, `category`, `item_type`, `amount`, `owner_id` and `removed_by_id` (FKs, set null if the account is deleted; `removed_by_id` is empty for expiry), `reason` (`OWNER_SOLD`, `OWNER_UNAVAILABLE`, `OWNER_MISTAKE`, `OWNER_DELETED`, `ADMIN_REMOVED`, `EXPIRED`; plain text, not a database enum), `note` (the reason an admin typed, up to 200 characters), `created_at`. No contact details. The daily cleanup deletes rows older than `REMOVAL_RETENTION_DAYS` (90). Removals before this release have no row.
 
@@ -249,6 +265,7 @@ All timestamps are **naive UTC** values created with `datetime.utcnow()` and sto
 - Startup migration (`services/migration.py`) passes a live connection to Alembic via `config.attributes["connection"]` after taking a **PostgreSQL transaction-level advisory lock** (`pg_advisory_xact_lock(74193820416)`). Concurrent Cloud Run instances therefore serialise their `upgrade head`.
 - `d5b2e9a14c70` (failed emails) is deliberately separate from `c3a8f1d27b64` so the one table added for email is easy to review on its own. `c3a8f1d27b64` also backfills `last_activity_at = now` for enquiries that were already `ACCEPTED`, so their first inactivity reminder comes 48 hours after the deploy, not at once.
 - `e7a3c1d94b52` (pickup areas) adds the table, two nullable listing columns and the seed rows, and converts existing locations: `ECC87` / `ECC 92` become area ECC with that block; text that matches no area becomes `Other` and the original wording is dropped (by decision). It was run on SQLite only (including a test with old-style rows); run it on a Neon branch before relying on it.
+- `j6a4e1b85d39` (accounts) only adds nullable or defaulted columns and two new tables, and marks existing members' emails as confirmed. Tested on SQLite only; try it on a Neon branch first.
 - `i5f3d0a74c28` (idempotency keys, removals) only creates two new tables the previous release never touches. Tested on SQLite only; try it on a Neon branch first.
 - `f2c9a6b17d34` (notification fields) only adds three nullable columns and a foreign key. `h4e2c9f63b17` (notification expiry) adds `expires_at` with a database default of now + 30 days, so rows the previous release inserts still get one, and sets every existing row to `created_at + 30 days`: notifications older than 30 days (including any old test rows) disappear from the bell as soon as it runs. Both were run on SQLite only; try them on a Neon branch first.
 - Rollouts must stay backward-compatible with the previous Cloud Run revision (old code runs against the new schema while traffic shifts). Destructive changes need a staged plan; see [CI/CD & Deployment](CI-CD-and-Deployment.md#rollback).

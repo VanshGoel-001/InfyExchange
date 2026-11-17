@@ -42,10 +42,17 @@ The process fails at import if any of these is missing.
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `LISTING_EXPIRY_DAYS` | 30 | Used for both listings and needs |
+| `LISTING_EXPIRY_DAYS` | 30 | Listings never expire. After this many days a listing appears in the admin "Due for review" list |
+| `NEED_EXPIRY_DAYS` | 30 | A need stops showing after this many days and the daily cleanup deletes it |
 | `NOTIFICATION_EXPIRY_DAYS` | 30 | A notification stops showing this many days after it is created; the daily cleanup deletes it |
 | `REMOVAL_RETENTION_DAYS` | 90 | How long the record of a removed listing or need is kept before the daily cleanup deletes it |
 | `IDEMPOTENCY_KEY_HOURS` | 24 | How long a retried write is remembered |
+| `FRONTEND_BASE_URL` | empty | The site address (for example `https://infyexchange.pages.dev`), used for links in emails. Empty: emails have no links |
+| `REQUIRE_EMAIL_VERIFICATION` | true | New accounts confirm their address with an emailed code before posting or enquiring. Set to false if email delivery breaks, so nobody is locked out |
+| `EMAIL_CODE_MINUTES` | 10 | Lifetime of a confirmation or reset code |
+| `DIGEST_ENABLED` | false | Switches the daily new-listings email on. Needs a scheduled job running `python -m app.run_digest` |
+| `DIGEST_ACTIVE_DAYS` | 30 | Only members seen within this many days get the digest |
+| `DIGEST_MAX_RECIPIENTS` | 200 | Most members emailed by one digest run. Keep it below the email provider's daily limit |
 | `MAX_IMAGES_PER_LISTING` | 5 | Mirror in `PostingPage.jsx` |
 | `MAX_IMAGE_SIZE_MB` | 5 | Mirror in `PostingPage.jsx` |
 | `MIN_IMAGE_WIDTH` | 600 | Narrower photos are rejected; mirror in `validate.js` (`imageMinWidth`) |
