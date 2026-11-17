@@ -14,6 +14,9 @@ from app.models.idempotency_key import IdempotencyKey
 from app.models.removal import Removal
 from app.models.phone_history import PhoneHistory
 from app.models.email_code import EmailCode
+from app.models.category import Category
+from app.models.listing_report import ListingReport
+from app.models.need_offer import NeedOffer
 
 __all__ = [
     "User",
@@ -32,4 +35,7 @@ __all__ = [
     "Removal",
     "PhoneHistory",
     "EmailCode",
+    "Category",
+    "ListingReport",
+    "NeedOffer",
 ]

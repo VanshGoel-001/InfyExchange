@@ -40,6 +40,15 @@ class Listing(Base):
         index=True,
     )
 
+    # The subcategory it belongs to (categories.slug). The enum column above is still written for the
+    # previous release, which reads it during a rollout; it goes away in a later release.
+    category_slug: Mapped[str | None] = mapped_column(
+        String(40),
+        ForeignKey("categories.slug", name="fk_listings_category_slug"),
+        nullable=True,
+        index=True,
+    )
+
     listing_type: Mapped[ListingType] = mapped_column(
         Enum(ListingType),
         nullable=False,
@@ -126,6 +135,12 @@ class Listing(Base):
 
     interests = relationship(
         "Interest",
+        back_populates="listing",
+        cascade="all, delete-orphan",
+    )
+
+    offers = relationship(
+        "NeedOffer",
         back_populates="listing",
         cascade="all, delete-orphan",
     )

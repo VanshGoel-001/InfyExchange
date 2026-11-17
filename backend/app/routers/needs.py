@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
@@ -11,7 +11,7 @@ from app.models.need import Need
 from app.models.user import User
 from app.schemas.need import NeedCreate, NeedResponse
 from app.schemas.removal import OwnerRemoval
-from app.services import idempotency
+from app.services import categories, idempotency
 from app.services.phone import require_phone
 from app.services.removals import record_need_removal
 from app.services.rate_limit import (
@@ -19,8 +19,8 @@ from app.services.rate_limit import (
     create_limiter,
     read_limiter,
 )
+from app.utils.search import contains, word_filters
 from app.utils.enums import (
-    ListingCategory,
     NeedStatus,
     NeedType,
     RemovalReason,
@@ -38,7 +38,7 @@ def _serialize_need(need: Need) -> dict:
         "id": need.id,
         "user_id": need.user_id,
         "title": need.title,
-        "category": need.category,
+        "category": categories.slug_of(need),
         "need_type": need.need_type,
         "duration": need.duration,
         "budget": need.budget,
@@ -80,7 +80,7 @@ def create_need(
         if replayed is None:
             raise idempotency.already_done()
 
-        return replayed
+        return _serialize_need(replayed)
 
     create_limiter.enforce(
         client_key(request, "create-need"),
@@ -89,6 +89,9 @@ def create_need(
 
     require_verified_email(current_user)
     require_phone(db, current_user, data.phone)
+
+    # Checked before the duplicate guard, so a bad category is never answered with an earlier need.
+    chosen = categories.resolve_for_post(db, data.category, "NEED")
 
     now = datetime.utcnow()
 
@@ -112,12 +115,13 @@ def create_need(
     )
 
     if duplicate is not None:
-        return duplicate
+        return _serialize_need(duplicate)
 
     need = Need(
         user_id=current_user.id,
         title=data.title.strip(),
-        category=data.category,
+        category=categories.legacy_enum(chosen.slug),
+        category_slug=chosen.slug,
         need_type=data.need_type,
         duration=data.duration,
         budget=data.budget,
@@ -136,7 +140,7 @@ def create_need(
     db.commit()
     db.refresh(need)
 
-    return need
+    return _serialize_need(need)
 
 
 @router.get(
@@ -146,7 +150,7 @@ def create_need(
 def get_needs(
     request: Request,
     search: str | None = Query(None),
-    category: ListingCategory | None = Query(None),
+    category: str | None = Query(None, max_length=40),
     need_type: NeedType | None = Query(None),
     location: str | None = Query(None),
     skip: int = Query(0, ge=0),
@@ -166,14 +170,20 @@ def get_needs(
         Need.expires_at > datetime.utcnow(),
     )
 
-    if search:
-        query = query.where(
-            Need.title.ilike(f"%{search}%")
-        )
+    # Every word has to appear in the title, the description or the place.
+    for word_filter in word_filters([Need.title, Need.description, Need.location], search):
+        query = query.where(word_filter)
 
     if category:
+        slugs = categories.filter_slugs(db, category)
         query = query.where(
-            Need.category == category
+            or_(
+                Need.category_slug.in_(slugs),
+                and_(
+                    Need.category_slug.is_(None),
+                    Need.category.in_(categories.legacy_codes_for(slugs)),
+                ),
+            )
         )
 
     if need_type:
@@ -183,7 +193,7 @@ def get_needs(
 
     if location:
         query = query.where(
-            Need.location.ilike(f"%{location}%")
+            contains(Need.location, location)
         )
 
     query = (

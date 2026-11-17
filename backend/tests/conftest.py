@@ -15,6 +15,8 @@ from datetime import date, datetime, timedelta
 _DB_FILE = os.path.join(tempfile.gettempdir(), "infyexchange_security_tests.db")
 
 os.environ["DATABASE_URL"] = f"sqlite:///{_DB_FILE}"
+# A plain `pytest` must never open a connection to the database named in .env (three migration tests did).
+os.environ["DATABASE_URL_UNPOOLED"] = ""
 os.environ["SECRET_KEY"] = "test-secret-key-not-for-production-use"
 os.environ["CLOUDINARY_CLOUD_NAME"] = "test-cloud"
 os.environ["CLOUDINARY_API_KEY"] = "test-key"
@@ -99,6 +101,13 @@ def fresh_database():
             seed.add(PickupArea(name=name, has_blocks=has_blocks, is_active=True, sort_order=position))
         seed.commit()
 
+    from app.services import categories
+    from app.utils import search
+
+    with database.SessionLocal() as seed:
+        categories.seed(seed)
+    search.reset_search_mode()
+
     for limiter in (
         rate_limit.login_limiter,
         rate_limit.account_login_limiter,
@@ -124,6 +133,7 @@ def no_cloudinary_on_admin_delete(monkeypatch):
     deleted: list[str] = []
     monkeypatch.setattr("app.routers.admin.delete_image", deleted.append)
     monkeypatch.setattr("app.routers.users.delete_image", deleted.append)
+    monkeypatch.setattr("app.services.account_data.delete_image", deleted.append)
     return deleted
 
 

@@ -12,10 +12,12 @@ from app.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
 from app.routers import (
     admin,
     auth,
+    categories,
     chat,
     email,
     interests,
     listings,
+    offers,
     needs,
     notifications,
     pickup_areas,
@@ -156,10 +158,12 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(listings.router)
 app.include_router(pickup_areas.router)
+app.include_router(categories.router)
 app.include_router(interests.router)
 app.include_router(chat.router)
 app.include_router(notifications.router)
 app.include_router(needs.router)
+app.include_router(offers.router)
 app.include_router(admin.router)
 app.include_router(email.router)
 

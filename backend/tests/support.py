@@ -19,6 +19,7 @@ from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from app.models import Interest, Listing, ListingImage, Need
+from app.utils.category_seed import LEGACY_TO_SLUG
 from app.utils.enums import (
     InterestStatus,
     ItemCondition,
@@ -101,6 +102,10 @@ def add_listing(db, owner, **overrides) -> Listing:
         expires_at=now + timedelta(days=7),
     )
     fields.update(overrides)
+    # Rows a person posts today carry the new category slug; tests that want a row written by the previous
+    # release (old enum value only) pass category_slug=None.
+    if "category_slug" not in fields:
+        fields["category_slug"] = LEGACY_TO_SLUG[getattr(fields["category"], "value", fields["category"])]
     listing = Listing(**fields)
     db.add(listing)
     db.commit()
@@ -137,6 +142,8 @@ def add_need(db, user, **overrides) -> Need:
         expires_at=now + timedelta(days=7),
     )
     fields.update(overrides)
+    if "category_slug" not in fields:
+        fields["category_slug"] = LEGACY_TO_SLUG[getattr(fields["category"], "value", fields["category"])]
     need = Need(**fields)
     db.add(need)
     db.commit()

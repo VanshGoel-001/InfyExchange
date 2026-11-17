@@ -15,6 +15,7 @@ from fastapi import (
     UploadFile,
 )
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import (
     Session,
     joinedload,
@@ -34,15 +35,17 @@ from app.schemas.listing import (
     ListingResponse,
     ListingUpdate,
 )
+from app.models.listing_report import ListingReport
+from app.schemas.offer import ListingReportCreate
 from app.schemas.removal import OwnerRemoval
-from app.services import idempotency
+from app.services import categories, idempotency
 from app.services.cloudinary import (
     delete_image,
     upload_image,
 )
 from app.services.notify import notify, short
 from app.services.phone import require_phone
-from app.utils.search import contains, listing_search_filters
+from app.utils.search import SORTS, apply_listing_search, contains, search_mode
 from app.services.removals import record_listing_removal
 from app.utils.money import format_rupees
 from app.services.rate_limit import (
@@ -55,7 +58,6 @@ from app.services.rate_limit import (
 from app.utils.enums import (
     InterestStatus,
     ItemCondition,
-    ListingCategory,
     ListingStatus,
     ListingType,
     RemovalReason,
@@ -87,7 +89,7 @@ def _serialize_listing(listing: Listing) -> dict:
         "owner_id": listing.owner_id,
         "title": listing.title,
         "brand": listing.brand,
-        "category": listing.category,
+        "category": categories.slug_of(listing),
         "listing_type": listing.listing_type,
         "price": listing.price,
         "price_unit": listing.price_unit,
@@ -136,7 +138,8 @@ def _serialize_listing_detail(
 async def create_listing(
     request: Request,
     title: str = Form(..., min_length=2, max_length=150),
-    category: ListingCategory = Form(...),
+    # A subcategory slug from GET /categories. The old fixed codes are still accepted from older clients.
+    category: str = Form(..., max_length=40),
     listing_type: ListingType = Form(...),
     # Upper bound mirrors the SPA and keeps the value inside PostgreSQL's 32-bit integer.
     price: int = Form(0, ge=0, le=10_000_000),
@@ -236,6 +239,8 @@ async def create_listing(
 
     brand = " ".join((brand or "").split()) or None
 
+    chosen = categories.resolve_for_post(db, category, "LISTING")
+
     require_verified_email(current_user)
     require_phone(db, current_user, phone)
 
@@ -268,7 +273,8 @@ async def create_listing(
         owner_id=current_user.id,
         title=title.strip(),
         brand=brand,
-        category=category,
+        category=categories.legacy_enum(chosen.slug),
+        category_slug=chosen.slug,
         listing_type=listing_type,
         price=price,
         price_unit=price_unit,
@@ -310,6 +316,7 @@ async def create_listing(
         # while the photos are still uploading is told to wait instead of being shown a listing without them.
         idem.finish(listing.id)
         db.commit()
+        categories.invalidate_counts()
 
     except Exception as exc:
         logger.error(
@@ -356,7 +363,9 @@ async def create_listing(
 def get_listings(
     request: Request,
     search: str | None = Query(None),
-    category: ListingCategory | None = Query(None),
+    # A subcategory slug, or a main category's slug for everything under it.
+    category: str | None = Query(None, max_length=40),
+    sort: str | None = Query(None),
     listing_type: ListingType | None = Query(None),
     location: str | None = Query(None),
     pickup_area_id: int | None = Query(None),
@@ -382,12 +391,23 @@ def get_listings(
         Listing.status == ListingStatus.ACTIVE,
     )
 
-    for word_filter in listing_search_filters(search):
-        query = query.where(word_filter)
+    if sort is not None and sort not in SORTS:
+        raise HTTPException(
+            status_code=422,
+            detail="sort: Choose relevance, newest, price_asc or price_desc",
+        )
 
     if category:
+        slugs = categories.filter_slugs(db, category)
         query = query.where(
-            Listing.category == category
+            or_(
+                Listing.category_slug.in_(slugs),
+                # Rows the previous release wrote during a rollout have only the old code.
+                and_(
+                    Listing.category_slug.is_(None),
+                    Listing.category.in_(categories.legacy_codes_for(slugs)),
+                ),
+            )
         )
 
     if listing_type:
@@ -421,14 +441,22 @@ def get_listings(
     if max_price is not None:
         query = query.where(Listing.price <= max_price)
 
-    query = (
-        query
-        .order_by(Listing.created_at.desc())
-        .offset(skip)
-        .limit(limit)
-    )
+    def run(mode: str):
+        statement = apply_listing_search(db, query, search, sort, mode)
+        return db.scalars(statement.offset(skip).limit(limit)).all()
 
-    listings = db.scalars(query).all()
+    mode = search_mode(db)
+
+    try:
+        listings = run(mode)
+    except SQLAlchemyError:
+        if mode != "ranked":
+            raise
+
+        # Ranked search is an extra. If its query ever fails, answer with the basic search instead of an error.
+        db.rollback()
+        logger.exception("Ranked search failed; answered with basic search.")
+        listings = run("basic")
 
     return [
         _serialize_listing(listing)
@@ -712,7 +740,55 @@ def delete_listing(
 
     db.delete(listing)
     db.commit()
+    categories.invalidate_counts()
 
     return {
         "message": "Listing deleted successfully"
     }
+
+@router.post("/{listing_id}/report", status_code=201)
+def report_listing(
+    listing_id: int,
+    data: ListingReportCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Tell the admins a listing breaks the rules (for example something not allowed on campus)."""
+
+    action_limiter.enforce(
+        user_key(current_user.id, "report-listing"),
+        "Too many reports. Please try again later.",
+    )
+    require_verified_email(current_user)
+
+    listing = db.get(Listing, listing_id)
+
+    if listing is None:
+        raise HTTPException(status_code=404, detail="Listing not found")
+
+    if listing.owner_id == current_user.id:
+        raise HTTPException(status_code=400, detail="You cannot report your own listing")
+
+    already = db.scalar(
+        select(ListingReport.id).where(
+            ListingReport.listing_id == listing.id,
+            ListingReport.reporter_id == current_user.id,
+            ListingReport.status == "OPEN",
+        )
+    )
+
+    if already is not None:
+        raise HTTPException(status_code=409, detail="You already reported this listing. The admins will look at it.")
+
+    db.add(
+        ListingReport(
+            listing_id=listing.id,
+            listing_title=listing.title[:150],
+            reporter_id=current_user.id,
+            reason=data.reason,
+            created_at=datetime.utcnow(),
+        )
+    )
+    db.commit()
+
+    return {"message": "Thank you. The admins will look at it."}

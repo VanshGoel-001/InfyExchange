@@ -22,8 +22,8 @@ router = APIRouter(
 )
 
 # Rows written before the structured columns existed have no actor. Who it was follows from what happened.
-_BY_BUYER = {"enquiry_received", "received_answer", "completion_reminder"}
-_BY_OWNER = {"enquiry_accepted", "enquiry_declined", "deal_closed", "price_changed", "item_returned"}
+_BY_BUYER = {"enquiry_received", "received_answer", "completion_reminder", "offer_received"}
+_BY_OWNER = {"enquiry_accepted", "enquiry_declined", "deal_closed", "price_changed", "item_returned", "offer_accepted", "offer_declined"}
 
 # Only these are system notices with nobody behind them. Every other kind needs a named sender.
 # An admin's removal names no admin: members are told "an admin", and who it was stays in the Admin log.

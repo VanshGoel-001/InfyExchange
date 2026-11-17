@@ -29,6 +29,7 @@ def _titles(client, **params):
 def catalogue(db_session):
     owner = make_user(db_session)
     add_listing(db_session, owner, title="Yonex Astrox racket", description="Light and fast", category=ListingCategory.BADMINTON)
+    add_listing(db_session, owner, title="Feather pack", description="Twelve in a tube", category=ListingCategory.BADMINTON, category_slug="shuttlecocks")
     add_listing(db_session, owner, title="Stiga set", description="Two bats and three balls", category=ListingCategory.TABLE_TENNIS, brand="Stiga")
     add_listing(db_session, owner, title="Match ball", description="Size 5, barely used", category=ListingCategory.FOOTBALL, brand="Nivia", location="GEC 2")
     add_listing(db_session, owner, title="100% wool_jersey", description="Team kit", category=ListingCategory.OTHER)
@@ -56,8 +57,8 @@ class TestSearch:
         ("tt", ["Stiga set"]),
         ("ping pong", ["Stiga set"]),
         ("soccer", ["Match ball"]),
-        ("shuttle", ["Yonex Astrox racket"]),
-        ("badminton", ["Yonex Astrox racket"]),
+        ("shuttle", ["Feather pack"]),
+        ("badminton", ["Feather pack", "Yonex Astrox racket"]),
     ])
     def test_everyday_words_find_the_category(self, client, catalogue, word, expected):
         """TC-API-SRC-004 | AC-05.2 | T08 | business | common words and short forms find the category they mean"""

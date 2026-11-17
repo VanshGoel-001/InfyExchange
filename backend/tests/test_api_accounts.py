@@ -447,3 +447,33 @@ class TestAvatar:
         """TC-API-ACC-083 | AC-03.2 | T06 | negative | photos are for the logged-in member only"""
         assert client.post(AVATAR, files=[image_part()]).status_code in (401, 403)
         assert client.delete(AVATAR).status_code in (401, 403)
+
+
+class TestDeactivationRemovesThePhoto:
+    def test_photo_file_and_link_are_cleared(self, client, db_session, no_cloudinary_on_admin_delete):
+        """TC-API-ACC-090 | AC-12.5 | T09 | business | deactivating a member removes their profile photo from Cloudinary and clears the link; reactivating does not bring it back"""
+        admin = make_user(db_session, is_admin=True)
+        member = make_user(db_session)
+        member.avatar_url = "https://res.cloudinary.com/test/a.webp"
+        member.avatar_public_id = "avatars/9/1"
+        db_session.commit()
+        url = f"/api/admin/users/{member.id}"
+        assert client.patch(url, json={"is_active": False}, headers=auth_headers(admin)).status_code == 200
+        db_session.refresh(member)
+        assert (member.avatar_url, member.avatar_public_id) == (None, None)
+        assert no_cloudinary_on_admin_delete == ["avatars/9/1"]
+        assert client.patch(url, json={"is_active": True}, headers=auth_headers(admin)).status_code == 200
+        assert no_cloudinary_on_admin_delete == ["avatars/9/1"]
+
+    def test_a_cloudinary_failure_does_not_block_deactivation(self, client, db_session, monkeypatch):
+        """TC-API-ACC-091 | AC-12.5 | T09 | negative | if Cloudinary fails the member is still deactivated"""
+        def boom(public_id):
+            raise RuntimeError("down")
+
+        monkeypatch.setattr("app.routers.admin.delete_image", boom)
+        admin, member = make_user(db_session, is_admin=True), make_user(db_session)
+        member.avatar_url, member.avatar_public_id = "https://x/a.webp", "avatars/9/2"
+        db_session.commit()
+        assert client.patch(f"/api/admin/users/{member.id}", json={"is_active": False}, headers=auth_headers(admin)).status_code == 200
+        db_session.refresh(member)
+        assert member.is_active is False and member.avatar_url is None

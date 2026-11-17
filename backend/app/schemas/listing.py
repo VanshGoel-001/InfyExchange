@@ -4,7 +4,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.utils.enums import (
     ItemCondition,
-    ListingCategory,
     ListingStatus,
     ListingType,
 )
@@ -17,7 +16,8 @@ class ListingResponse(BaseModel):
     owner_id: int
     title: str
     brand: str | None = None
-    category: ListingCategory
+    # The subcategory's slug (see GET /categories).
+    category: str
     listing_type: ListingType
     price: int
     price_unit: str | None

@@ -3,7 +3,6 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.utils.enums import (
-    ListingCategory,
     NeedStatus,
     NeedType,
 )
@@ -15,7 +14,8 @@ class NeedCreate(BaseModel):
         max_length=150,
     )
 
-    category: ListingCategory
+    # A subcategory slug from GET /categories (the old fixed codes are still accepted).
+    category: str = Field(min_length=1, max_length=40)
 
     need_type: NeedType
 
@@ -60,7 +60,7 @@ class NeedResponse(BaseModel):
     id: int
     user_id: int
     title: str
-    category: ListingCategory
+    category: str
     need_type: NeedType
     duration: str | None
     budget: int

@@ -171,9 +171,9 @@ class TestNeedCreateSchema:
         need = _need()
         assert need.budget == 0 and need.duration is None
 
-    @pytest.mark.parametrize("overrides", [{"need_type": "TRADE"}, {"category": "GOLF"}, {"need_type": "buy"}])
+    @pytest.mark.parametrize("overrides", [{"need_type": "TRADE"}, {"category": ""}, {"need_type": "buy"}])
     def test_enum_values_are_case_sensitive_and_closed(self, overrides):
-        """TC-VAL-NED-004 | AC-08.2 | T11 | negative | undefined or wrongly-cased enum values are rejected"""
+        """TC-VAL-NED-004 | AC-08.2 | T11 | negative | undefined or wrongly-cased enum values and an empty category are rejected (a category slug is checked against the categories table by the endpoint)"""
         with pytest.raises(ValidationError):
             _need(**overrides)
 

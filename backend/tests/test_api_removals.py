@@ -49,7 +49,7 @@ class TestOwnerRemoval:
         assert _owner_delete(client, f"{LISTINGS}/{listing_id}", owner, reason).status_code == 200
         (row,) = db_session.scalars(select(Removal)).all()
         assert (row.kind, row.item_id, row.title, row.category, row.item_type, row.amount) == (
-            "LISTING", listing_id, "Yonex racket", "BADMINTON", "SELL", 450,
+            "LISTING", listing_id, "Yonex racket", "badminton-rackets", "SELL", 450,
         )
         assert (row.owner_id, row.removed_by_id, row.reason, row.note) == (owner.id, owner.id, reason, None)
 

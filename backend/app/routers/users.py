@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, Response
 
 from datetime import datetime
 
@@ -16,7 +16,7 @@ from app.models.listing import Listing
 from app.models.need import Need
 from app.models.user import User
 from app.models.phone_history import PhoneHistory
-from app.schemas.auth import PasswordChange, TokenResponse
+from app.schemas.auth import DeleteAccount, PasswordChange, TokenResponse
 from app.schemas.user import (
     CompleteProfileRequest,
     PhoneResponse,
@@ -25,6 +25,7 @@ from app.schemas.user import (
     UserActivitySummary,
     UserResponse,
 )
+from app.services import account_data, email_codes, email_service
 from app.services.auth import create_access_token, hash_password, verify_password
 from app.services.cloudinary import delete_image, upload_avatar
 from app.services.phone import TAKEN, require_phone
@@ -320,3 +321,88 @@ async def delete_my_avatar(
     await _delete_avatar_file(old_public_id)
 
     return current_user
+
+
+@router.get("/me/export")
+def export_my_data(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """A copy of the member's own data as a JSON file. Never another member's contact details or words."""
+
+    action_limiter.enforce(
+        user_key(current_user.id, "export"),
+        "Too many attempts. Please try again later.",
+    )
+
+    import json
+
+    body = json.dumps(account_data.export_member(db, current_user), indent=2, ensure_ascii=False)
+
+    return Response(
+        content=body,
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="infyexchange-my-data.json"', "Cache-Control": "no-store"},
+    )
+
+
+@router.post("/me/delete-code")
+def send_delete_code(
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Email a 6-digit code to confirm deleting an account that has no password (it signs in with Google)."""
+
+    action_limiter.enforce(
+        user_key(current_user.id, "delete-code"),
+        "Too many attempts. Please try again later.",
+    )
+
+    if current_user.password_hash:
+        raise HTTPException(status_code=400, detail="Confirm with your password instead.")
+
+    code = email_codes.issue(db, current_user, email_codes.DELETE_ACCOUNT)
+
+    if code is None:
+        raise HTTPException(
+            status_code=429,
+            detail="A code was sent less than a minute ago. Check your inbox, then try again.",
+        )
+
+    db.commit()
+    background_tasks.add_task(
+        email_service.send_code, name=current_user.name, email=current_user.email, code=code, delete=True
+    )
+
+    return {"sent": True}
+
+
+@router.delete("/me")
+def delete_my_account(
+    data: DeleteAccount,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete the account and everything of the member's. It cannot be undone."""
+
+    action_limiter.enforce(
+        user_key(current_user.id, "delete-account"),
+        "Too many attempts. Please try again later.",
+    )
+
+    if current_user.password_hash:
+        if not (data.password and verify_password(data.password, current_user.password_hash)):
+            raise HTTPException(status_code=422, detail="password: That is not your password")
+    elif not (data.code and email_codes.redeem(db, current_user, email_codes.DELETE_ACCOUNT, data.code)):
+        raise HTTPException(status_code=422, detail="code: That code is wrong or has expired")
+
+    if account_data.last_admin(db, current_user):
+        raise HTTPException(
+            status_code=409,
+            detail="You are the only admin. Make someone else an admin before deleting this account.",
+        )
+
+    account_data.delete_member(db, current_user)
+
+    return {"message": "Your account was deleted."}

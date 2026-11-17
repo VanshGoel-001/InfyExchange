@@ -318,19 +318,22 @@ async def send_new_message(
     )
 
 
-async def send_code(*, name: str, email: str, code: str, reset: bool = False) -> None:
+async def send_code(*, name: str, email: str, code: str, reset: bool = False, delete: bool = False) -> None:
+    subject, intro = (
+        ("Confirm deleting your InfyExchange account", "Use this code to confirm deleting your account. This cannot be undone:")
+        if delete
+        else ("Your InfyExchange password reset code", "Use this code to choose a new password:")
+        if reset
+        else ("Confirm your email for InfyExchange", "Use this code to confirm your email address:")
+    )
     await deliver(
         EmailMessage(
             to_email=email,
             to_name=name,
-            subject="Your InfyExchange password reset code" if reset else "Confirm your email for InfyExchange",
+            subject=subject,
             html=_templates.get_template("code.html").render(
                 name=name,
-                intro=(
-                    "Use this code to choose a new password:"
-                    if reset
-                    else "Use this code to confirm your email address:"
-                ),
+                intro=intro,
                 code=code,
                 minutes=settings.email_code_minutes,
             ),
@@ -376,4 +379,26 @@ async def send_digest(
             ),
             headers={"List-Unsubscribe": f"<{unsubscribe_link}>"} if unsubscribe_link else None,
         )
+    )
+
+
+async def send_offer_received(*, owner_name: str, owner_email: str, offerer_name: str, listing_title: str, need_title: str) -> None:
+    await _send_notice(
+        to_name=owner_name,
+        to_email=owner_email,
+        subject=f"An offer for your need: {need_title}",
+        lines=[f"{offerer_name} offered \"{listing_title}\" for your need \"{need_title}\"."],
+        path="/activity",
+        link_label="See the offer",
+    )
+
+
+async def send_offer_accepted(*, offerer_name: str, offerer_email: str, owner_name: str, listing_title: str, interest_id: int) -> None:
+    await _send_notice(
+        to_name=offerer_name,
+        to_email=offerer_email,
+        subject=f"Offer accepted: {listing_title}",
+        lines=[f"{owner_name} accepted your offer of \"{listing_title}\". You can chat now."],
+        path=f"/chats/{interest_id}",
+        link_label="Open the chat",
     )

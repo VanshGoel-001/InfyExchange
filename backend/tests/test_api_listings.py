@@ -45,7 +45,7 @@ class TestCreateListing:
         assert body["owner_id"] == owner.id
         assert body["status"] == "ACTIVE"
         assert body["title"] == "Yonex racket"
-        assert body["category"] == "BADMINTON"
+        assert body["category"] == "badminton-rackets"  # the old code BADMINTON is still accepted and maps here
         assert body["listing_type"] == "SELL"
         assert body["price"] == 500
         assert body["owner_name"] == owner.name

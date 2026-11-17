@@ -20,6 +20,7 @@ from app.models.user import User
 VERIFY_EMAIL = "verify_email"
 # A purpose label, not a password.
 RESET_PASSWORD = "reset_password"  # nosec B105
+DELETE_ACCOUNT = "delete_account"
 
 MAX_ATTEMPTS = 5
 RESEND_SECONDS = 60

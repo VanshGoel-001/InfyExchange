@@ -5,13 +5,16 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, select, update
 from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_admin
 from app.models.audit_log import AuditLog
+from app.models.category import Category
+from app.models.listing_report import ListingReport
+from app.schemas.offer import ListingReportDecision
 from app.models.failed_email import FailedEmail
 from app.models.interest import Interest
 from app.models.listing import Listing
@@ -25,13 +28,15 @@ from app.schemas.pickup_area import (
     PickupAreaCreate,
     PickupAreaUpdate,
 )
+from app.schemas.category import CategoryChange, CategoryCreate, CategoryMerge, CategoryUpdate
 from app.schemas.removal import AdminRemoval
-from app.services import email_service
+from app.services import categories, email_service
 from app.services.cloudinary import delete_image
 from app.services.notify import notify, short
 from app.services.rate_limit import admin_limiter, rate_limit_dependency
 from app.services.removals import open_enquirer_ids, record_listing_removal, record_need_removal
 from app.utils.enums import InterestStatus, ListingStatus, NeedStatus, RemovalReason
+from app.utils.search import contains
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +92,7 @@ class AdminStats(BaseModel):
     pending_interests: int = 0
     rejected_interests: int = 0
     total_reports: int = 0
+    open_listing_reports: int = 0
     failed_emails: int = 0
 
 
@@ -137,6 +143,7 @@ def get_admin_stats(db: Session = Depends(get_db)):
         "pending_interests": interests_with(InterestStatus.PENDING),
         "rejected_interests": interests_with(InterestStatus.REJECTED),
         "total_reports": db.scalar(select(func.count(Report.id))) or 0,
+        "open_listing_reports": db.scalar(select(func.count(ListingReport.id)).where(ListingReport.status == "OPEN")) or 0,
         "failed_emails": db.scalar(select(func.count(FailedEmail.id))) or 0,
         "total_users": total_users,
         "active_users": active_users,
@@ -161,8 +168,8 @@ def get_all_users(
     if status:
         stmt = stmt.where(User.is_active.is_(status == "active"))
     if search:
-        search_term = f"%{search.strip()}%"
-        stmt = stmt.where((User.name.ilike(search_term)) | (User.email.ilike(search_term)))
+        term = search.strip()
+        stmt = stmt.where(contains(User.name, term) | contains(User.email, term))
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     users = db.scalars(stmt.offset(skip).limit(limit)).all()
@@ -209,6 +216,15 @@ def update_user_status(
         changes["is_active"] = {"from": target_user.is_active, "to": payload.is_active}
         target_user.is_active = payload.is_active
 
+        # A deactivated member's photo is removed (the file and the link), like a removed listing's photos.
+        if not payload.is_active and target_user.avatar_public_id:
+            try:
+                delete_image(target_user.avatar_public_id)
+            except Exception:
+                logger.exception("Could not delete avatar %s", target_user.avatar_public_id)
+            target_user.avatar_url = None
+            target_user.avatar_public_id = None
+
     if payload.is_admin is not None and payload.is_admin != target_user.is_admin:
         changes["is_admin"] = {"from": target_user.is_admin, "to": payload.is_admin}
         target_user.is_admin = payload.is_admin
@@ -251,7 +267,7 @@ def get_all_listings(
     if status_filter:
         stmt = stmt.where(Listing.status == status_filter)
     if search:
-        stmt = stmt.where(Listing.title.ilike(f"%{search.strip()}%"))
+        stmt = stmt.where(contains(Listing.title, search.strip()))
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     listings = db.scalars(stmt.offset(skip).limit(limit)).unique().all()
@@ -262,7 +278,7 @@ def get_all_listings(
             {
                 "id": l.id,
                 "title": l.title,
-                "category": l.category,
+                "category": categories.slug_of(l),
                 "listing_type": l.listing_type,
                 "price": l.price,
                 "status": l.status,
@@ -304,6 +320,7 @@ def change_listing_status(
         details={"title": listing.title, "old_status": old_status, "new_status": status},
     )
     db.commit()
+    categories.invalidate_counts()
 
     return {"message": "Listing status updated", "listing_id": listing_id, "status": status}
 
@@ -363,6 +380,7 @@ def admin_delete_listing(
         details={"title": title, "reason": data.reason},
     )
     db.commit()
+    categories.invalidate_counts()
 
     return {"message": "Listing removed by admin", "listing_id": listing_id}
 
@@ -384,7 +402,7 @@ def get_all_needs(
     if status_filter:
         stmt = stmt.where(Need.status == status_filter)
     if search:
-        stmt = stmt.where(Need.title.ilike(f"%{search.strip()}%"))
+        stmt = stmt.where(contains(Need.title, search.strip()))
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     needs = db.scalars(stmt.offset(skip).limit(limit)).all()
@@ -395,7 +413,7 @@ def get_all_needs(
             {
                 "id": n.id,
                 "title": n.title,
-                "category": n.category,
+                "category": categories.slug_of(n),
                 "need_type": n.need_type,
                 "budget": n.budget,
                 "status": n.status,
@@ -481,8 +499,8 @@ def get_removals(
     if reason:
         stmt = stmt.where(Removal.reason == reason.value)
     if search and search.strip():
-        term = f"%{search.strip()}%"
-        stmt = stmt.where(Removal.title.ilike(term) | owner.name.ilike(term))
+        term = search.strip()
+        stmt = stmt.where(contains(Removal.title, term) | contains(owner.name, term))
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     rows = db.execute(
@@ -830,3 +848,344 @@ def admin_update_pickup_area(
     db.commit()
     db.refresh(area)
     return area
+
+
+# --- Categories -------------------------------------------------------------
+
+
+def _category_row(db: Session, category_id: int) -> Category:
+    category = db.get(Category, category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+    return category
+
+
+def _category_payload(category: Category, listing_counts: dict, need_counts: dict) -> dict:
+    return {
+        "id": category.id,
+        "slug": category.slug,
+        "label": category.label,
+        "icon": category.icon,
+        "parent_id": category.parent_id,
+        "applies_to": category.applies_to,
+        "keywords": category.keywords or "",
+        "sort_order": category.sort_order,
+        "is_active": category.is_active,
+        "listings": listing_counts.get(category.slug, 0),
+        "needs": need_counts.get(category.slug, 0),
+    }
+
+
+def _usage(db: Session) -> tuple[dict, dict]:
+    listings = dict(db.execute(select(Listing.category_slug, func.count(Listing.id)).group_by(Listing.category_slug)).all())
+    needs = dict(db.execute(select(Need.category_slug, func.count(Need.id)).group_by(Need.category_slug)).all())
+    return listings, needs
+
+
+def _siblings(parent_id: int | None):
+    return Category.parent_id == parent_id if parent_id is not None else Category.parent_id.is_(None)
+
+
+@router.get("/categories")
+def admin_list_categories(db: Session = Depends(get_db)):
+    """Every category, hidden ones included: each main category followed by its subcategories, in display order."""
+    listings, needs = _usage(db)
+    rows = db.scalars(select(Category).order_by(Category.sort_order, Category.id)).all()
+
+    ordered = []
+    for main in (row for row in rows if row.parent_id is None):
+        ordered.append(main)
+        ordered.extend(row for row in rows if row.parent_id == main.id)
+
+    return [_category_payload(row, listings, needs) for row in ordered]
+
+
+@router.post("/categories", status_code=201)
+def admin_create_category(
+    data: CategoryCreate,
+    request: Request,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    parent = None
+
+    if data.parent_id is not None:
+        parent = _category_row(db, data.parent_id)
+        if parent.parent_id is not None:
+            raise HTTPException(status_code=422, detail="parent_id: Choose a main category")
+
+    same_name = db.scalar(
+        select(Category.id).where(_siblings(data.parent_id), func.lower(Category.label) == data.label.lower())
+    )
+    if same_name is not None:
+        raise HTTPException(status_code=409, detail="A category with that name already exists here")
+
+    last = db.scalar(select(func.max(Category.sort_order)).where(_siblings(data.parent_id))) or 0
+
+    category = Category(
+        slug=categories.unique_slug(db, data.label),
+        label=data.label,
+        icon=data.icon or (parent.icon if parent else "package"),
+        parent_id=data.parent_id,
+        applies_to=data.applies_to,
+        keywords=data.keywords,
+        sort_order=last + 1,
+        is_active=True,
+    )
+    db.add(category)
+    db.flush()
+
+    log_admin_action(
+        db=db,
+        actor_id=current_admin.id,
+        action="CREATE_CATEGORY",
+        target_type="CATEGORY",
+        target_id=str(category.id),
+        ip_address=request.client.host if request.client else None,
+        details={"name": category.label, "under": parent.label if parent else None},
+    )
+    db.commit()
+    db.refresh(category)
+    categories.invalidate()
+
+    return _category_payload(category, {}, {})
+
+
+@router.patch("/categories/{category_id}")
+def admin_update_category(
+    category_id: int,
+    data: CategoryUpdate,
+    request: Request,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    category = _category_row(db, category_id)
+    changes: dict[str, Any] = {}
+
+    if data.label is not None and data.label != category.label:
+        changes["name"] = {"old": category.label, "new": data.label}
+        category.label = data.label
+
+    if data.icon is not None and data.icon != category.icon:
+        changes["icon"] = data.icon
+        category.icon = data.icon
+
+    if data.keywords is not None and data.keywords != (category.keywords or None):
+        changes["keywords"] = True
+        category.keywords = data.keywords
+
+    if data.applies_to is not None and data.applies_to != category.applies_to:
+        changes["applies_to"] = data.applies_to
+        category.applies_to = data.applies_to
+
+    if data.is_active is not None and data.is_active != category.is_active:
+        changes["is_active"] = data.is_active
+        category.is_active = data.is_active
+
+    if data.parent_id is not None and data.parent_id != category.parent_id:
+        # Only a subcategory moves, and only under a main category: the tree never gets a third level.
+        target = _category_row(db, data.parent_id)
+        if category.parent_id is None or target.parent_id is not None:
+            raise HTTPException(status_code=422, detail="parent_id: A subcategory can only move under a main category")
+        changes["moved_under"] = target.label
+        category.parent_id = target.id
+
+    if data.move is not None:
+        siblings = db.scalars(
+            select(Category).where(_siblings(category.parent_id)).order_by(Category.sort_order, Category.id)
+        ).all()
+        # Renumber first, so equal or gapped orders cannot make a swap do nothing.
+        for position, sibling in enumerate(siblings, start=1):
+            sibling.sort_order = position
+        index = next(i for i, sibling in enumerate(siblings) if sibling.id == category.id)
+        other = index - 1 if data.move == "up" else index + 1
+        if 0 <= other < len(siblings):
+            siblings[index].sort_order, siblings[other].sort_order = siblings[other].sort_order, siblings[index].sort_order
+            changes["moved"] = data.move
+
+    log_admin_action(
+        db=db,
+        actor_id=current_admin.id,
+        action="UPDATE_CATEGORY",
+        target_type="CATEGORY",
+        target_id=str(category.id),
+        ip_address=request.client.host if request.client else None,
+        details={"name": category.label, "category_changes": changes},
+    )
+    db.commit()
+    db.refresh(category)
+    categories.invalidate()
+
+    listings, needs = _usage(db)
+    return _category_payload(category, listings, needs)
+
+
+@router.post("/categories/{category_id}/merge")
+def admin_merge_category(
+    category_id: int,
+    data: CategoryMerge,
+    request: Request,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """Move everything in one subcategory into another, then hide the emptied one. A category in use is never deleted."""
+    source = _category_row(db, category_id)
+    target = _category_row(db, data.into_id)
+
+    if source.id == target.id or source.parent_id is None or target.parent_id is None:
+        raise HTTPException(status_code=422, detail="Choose two different subcategories")
+
+    legacy = categories.legacy_enum(target.slug)
+
+    moved_listings = db.execute(
+        update(Listing).where(Listing.category_slug == source.slug).values(category_slug=target.slug, category=legacy)
+    ).rowcount
+    moved_needs = db.execute(
+        update(Need).where(Need.category_slug == source.slug).values(category_slug=target.slug, category=legacy)
+    ).rowcount
+
+    source.is_active = False
+
+    log_admin_action(
+        db=db,
+        actor_id=current_admin.id,
+        action="MERGE_CATEGORY",
+        target_type="CATEGORY",
+        target_id=str(source.id),
+        ip_address=request.client.host if request.client else None,
+        details={"name": source.label, "into": target.label, "listings": moved_listings, "needs": moved_needs},
+    )
+    db.commit()
+    categories.invalidate()
+
+    return {"message": "Merged", "listings": moved_listings, "needs": moved_needs}
+
+
+def _change_item_category(db: Session, item, kind: str, value: str, request: Request, admin: User):
+    chosen = categories.resolve_for_post(db, value, kind)
+    before = categories.slug_of(item)
+
+    item.category_slug = chosen.slug
+    item.category = categories.legacy_enum(chosen.slug)
+
+    log_admin_action(
+        db=db,
+        actor_id=admin.id,
+        action=f"UPDATE_{kind}_CATEGORY",
+        target_type=kind,
+        target_id=str(item.id),
+        ip_address=request.client.host if request.client else None,
+        details={"title": item.title, "category_from": before, "category_to": chosen.slug},
+    )
+    db.commit()
+    categories.invalidate()
+
+    return {"message": "Category changed", "category": chosen.slug}
+
+
+@router.patch("/listings/{listing_id}/category")
+def admin_change_listing_category(
+    listing_id: int,
+    data: CategoryChange,
+    request: Request,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """Owners cannot change a category after posting; an admin can put a listing on the right shelf."""
+    listing = db.get(Listing, listing_id)
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+    return _change_item_category(db, listing, "LISTING", data.category, request, current_admin)
+
+
+@router.patch("/needs/{need_id}/category")
+def admin_change_need_category(
+    need_id: int,
+    data: CategoryChange,
+    request: Request,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    need = db.get(Need, need_id)
+    if not need:
+        raise HTTPException(status_code=404, detail="Need not found")
+    return _change_item_category(db, need, "NEED", data.category, request, current_admin)
+
+
+# --- Reports about listings ---------------------------------------------------
+
+
+@router.get("/listing-reports")
+def get_listing_reports(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    status: Literal["OPEN", "RESOLVED", "DISMISSED"] | None = None,
+    db: Session = Depends(get_db),
+):
+    """Members' reports that a listing breaks the rules, open ones first. Read-only, so nothing to audit."""
+
+    reporter = aliased(User)
+    stmt = select(ListingReport, reporter.name).join(reporter, reporter.id == ListingReport.reporter_id)
+
+    if status:
+        stmt = stmt.where(ListingReport.status == status)
+
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = db.execute(
+        stmt.order_by((ListingReport.status != "OPEN"), desc(ListingReport.created_at)).offset(skip).limit(limit)
+    ).all()
+
+    return {
+        "total": total,
+        "items": [
+            {
+                "id": report.id,
+                "listing_id": report.listing_id,
+                "listing_title": report.listing_title,
+                "reporter_name": name,
+                "reason": report.reason,
+                "status": report.status,
+                "note": report.note,
+                "created_at": report.created_at,
+                "resolved_at": report.resolved_at,
+            }
+            for report, name in rows
+        ],
+    }
+
+
+@router.patch("/listing-reports/{report_id}")
+def decide_listing_report(
+    report_id: int,
+    data: ListingReportDecision,
+    request: Request,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """Mark a report resolved (something was done about it) or dismissed (nothing was wrong)."""
+
+    report = db.get(ListingReport, report_id)
+
+    if report is None:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    if report.status != "OPEN":
+        raise HTTPException(status_code=400, detail="This report was already decided")
+
+    report.status = "RESOLVED" if data.action == "resolve" else "DISMISSED"
+    report.note = data.note
+    report.resolved_by_id = current_admin.id
+    report.resolved_at = datetime.utcnow()
+
+    log_admin_action(
+        db=db,
+        actor_id=current_admin.id,
+        action="DECIDE_LISTING_REPORT",
+        target_type="LISTING_REPORT",
+        target_id=str(report.id),
+        ip_address=request.client.host if request.client else None,
+        details={"title": report.listing_title, "decision": report.status, "note": report.note},
+    )
+    db.commit()
+
+    return {"message": f"Report {report.status.lower()}", "status": report.status}

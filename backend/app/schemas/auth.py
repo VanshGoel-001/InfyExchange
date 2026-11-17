@@ -84,6 +84,13 @@ class ResetPasswordRequest(BaseModel):
     _strength = field_validator("new_password")(check_password_strength)
 
 
+class DeleteAccount(BaseModel):
+    """Proof it is really the member: their password, or (for an account with none) the emailed code."""
+
+    password: str | None = Field(default=None, max_length=100)
+    code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
+
+
 class PasswordChange(BaseModel):
     """Set a first password (Google accounts) or change one (the current password is then required)."""
 
