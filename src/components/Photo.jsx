@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { iconOf } from '../utils/labels';
+import { iconOf } from '../utils/categories';
 
 /**
  * A listing photo that cannot show a broken-image icon. If the picture fails to load, a neutral placeholder

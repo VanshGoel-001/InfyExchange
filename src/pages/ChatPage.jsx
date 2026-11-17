@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Ban, Flag, Send } from 'lucide-react';
 import { AppShell } from '../components/Layout';
-import { Field, FormError, Pill } from '../components/Ui';
+import { Avatar, Field, FormError, Pill } from '../components/Ui';
 import { ContactReveal } from './AccountPages';
 import { useAuth } from '../context/AuthContext';
 import { useForm } from '../hooks/useForm';
@@ -208,6 +208,7 @@ export default function ChatPage() {
       <section className="panel chat-head">
         <div>
           <h1>
+            <Avatar src={chat.other_avatar_url} name={chat.other_name} className="avatar" />{' '}
             {chat.other_name}
             {chat.other_role && <small> · {labelOf(ROLES, chat.other_role)}</small>}
           </h1>

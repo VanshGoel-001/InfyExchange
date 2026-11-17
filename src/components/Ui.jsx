@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Check, CircleCheck, Eye, EyeOff, Plus, X } from 'lucide-react';
+import { Check, CircleCheck, ClipboardList, Dumbbell, Eye, EyeOff, Handshake, MessageCircleQuestion, MessageSquare, Package, Plus, Search, Trophy, X } from 'lucide-react';
 import { InlineError } from './Section';
 import { initials } from '../utils/labels';
 import { LIMITS, normalizePhone } from '../utils/validate';
 
-const BANNER_ART = { need: '💭 🏸 🏓', activity: '📋 🤝 💬', sports: '🏸 ⚽ 🏓' };
+const BANNER_ART = { need: [MessageCircleQuestion, Search, Package], activity: [ClipboardList, Handshake, MessageSquare], sports: [Trophy, Dumbbell, Package] };
 
 export function Banner({ title, subtitle, kind = 'sports', action, to }) {
   return (
@@ -14,7 +14,7 @@ export function Banner({ title, subtitle, kind = 'sports', action, to }) {
         <h1>{title}</h1>
         <p>{subtitle}</p>
       </div>
-      <div className="banner-art" aria-hidden="true">{BANNER_ART[kind] ?? BANNER_ART.sports}</div>
+      <div className="banner-art" aria-hidden="true">{(BANNER_ART[kind] ?? BANNER_ART.sports).map((Icon, i) => <Icon key={i} />)}</div>
       {action && (
         <div className="banner-action">
           <b>{kind === 'need' ? "Can't find what you need?" : 'Give your sports gear a second home.'}</b>

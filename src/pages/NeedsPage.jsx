@@ -3,12 +3,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Header } from '../components/Layout';
 import { Banner } from '../components/Ui';
 import { NeedCard } from '../components/Cards';
+import OfferSheet from '../components/OfferSheet';
 import { InlineError, SectionBoundary } from '../components/Section';
 import { SkeletonCard } from '../components/ErrorBoundary';
 import { useAuth } from '../context/AuthContext';
 import { api, safe } from '../services/api';
 import { applyClientFilters } from '../utils/filters';
-import { CATEGORIES, NEED_TYPES } from '../utils/labels';
+import CategoryChips, { Chip } from '../components/CategoryChips';
+import { NEED_TYPES } from '../utils/labels';
 
 const emptyFilters = { search: '', category: '', need_type: '', location: '' };
 
@@ -23,6 +25,8 @@ export default function NeedsPage() {
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState(null);
   const [applied, setApplied] = useState(false);
+  const [offering, setOffering] = useState(null);
+  const [offerNotice, setOfferNotice] = useState('');
 
   // Only the newest request may update the screen: a slow answer to an earlier search must not overwrite it.
   const latest = useRef(0);
@@ -53,11 +57,22 @@ export default function NeedsPage() {
     load(emptyFilters);
   }, [mine, token, user, authLoading]);
 
-  const setField = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
-  const apply = (event) => {
-    event.preventDefault();
-    load(filters);
+  // Choosing a chip searches at once; typing searches after a short pause. Nothing to press.
+  const choose = (changes) => {
+    const next = { ...filters, ...changes };
+    setFilters(next);
+    load(next);
   };
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return undefined;
+    }
+    const timer = setTimeout(() => load(filters), 450);
+    return () => clearTimeout(timer);
+  }, [filters.search, filters.location]);
+  const typed = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
   const clear = () => {
     setFilters(emptyFilters);
     load(emptyFilters);
@@ -79,35 +94,32 @@ export default function NeedsPage() {
           to={mine ? '/needs' : '/needs/new'}
         />
 
-        <form className="need-filters" onSubmit={apply}>
+        <section className="filter-bar need-filter-bar" aria-label="Search and filters">
           <input
+            className="filter-text"
             aria-label="Search needs"
             value={filters.search}
-            onChange={(event) => setField('search', event.target.value)}
-            placeholder="Search needs"
+            onChange={(event) => typed('search', event.target.value)}
+            placeholder="Search title, description or place"
           />
-          <select aria-label="Category" value={filters.category} onChange={(event) => setField('category', event.target.value)}>
-            <option value="">All categories</option>
-            {CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>{c.label}</option>
+          <CategoryChips value={filters.category} onChange={(slug) => choose({ category: slug })} kind="NEED" />
+          <div className="chip-row quick" aria-label="More filters">
+            <span className="chip-label">Looking to</span>
+            {NEED_TYPES.map((type) => (
+              <Chip key={type.value} selected={filters.need_type === type.value} onClick={() => choose({ need_type: filters.need_type === type.value ? '' : type.value })}>{type.label}</Chip>
             ))}
-          </select>
-          <select aria-label="Looking to" value={filters.need_type} onChange={(event) => setField('need_type', event.target.value)}>
-            <option value="">Buy, rent or borrow</option>
-            {NEED_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
-          </select>
-          <input
-            aria-label="Location"
-            value={filters.location}
-            onChange={(event) => setField('location', event.target.value)}
-            placeholder="Location, e.g. ECC"
-          />
-          <button className="primary" type="submit">
-            Show results
-          </button>
-        </form>
+            <input
+              className="chip-input wide"
+              aria-label="Location"
+              value={filters.location}
+              onChange={(event) => typed('location', event.target.value)}
+              placeholder="Pickup place, e.g. ECC"
+            />
+            {(filters.search || filters.category || filters.need_type || filters.location) && <button type="button" className="filter-clear" onClick={clear}>Clear all</button>}
+          </div>
+        </section>
+
+        {offerNotice && <p role="status" className="flash">{offerNotice}</p>}
 
         {mine && (
           <p className="scope-note">
@@ -135,7 +147,18 @@ export default function NeedsPage() {
               {items !== null && (
                 <div className="grid needs-grid">
                   {items.map((item, index) => (
-                    <NeedCard item={item} i={index} key={item.id} />
+                    <NeedCard
+                      item={item}
+                      i={index}
+                      key={item.id}
+                      footer={
+                        user?.id === item.user_id ? null : user ? (
+                          <button type="button" className="outline" onClick={() => { setOfferNotice(''); setOffering(item); }}>I have this</button>
+                        ) : (
+                          <Link className="outline" to={`/login?next=${encodeURIComponent('/needs')}`}>Log in to offer</Link>
+                        )
+                      }
+                    />
                   ))}
                 </div>
               )}
@@ -170,6 +193,16 @@ export default function NeedsPage() {
           </aside>
         </div>
       </main>
+      {offering && (
+        <OfferSheet
+          need={offering}
+          onClose={() => setOffering(null)}
+          onDone={() => {
+            setOfferNotice(`Your offer for “${offering.title}” was sent. You will be told when they answer.`);
+            setOffering(null);
+          }}
+        />
+      )}
     </>
   );
 }

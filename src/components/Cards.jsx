@@ -1,14 +1,14 @@
 import { Link } from 'react-router-dom';
-import { Clock, MapPin, Sparkles, UserRound, Wallet } from 'lucide-react';
-import { Pill } from './Ui';
+import { Clock, MapPin, Sparkles, Wallet } from 'lucide-react';
+import { Avatar, Pill } from './Ui';
 import Photo from './Photo';
+import { iconOf } from '../utils/categories';
 import {
   CONDITIONS,
   LISTING_TYPES,
   NEED_TYPES,
   formatDate,
   formatPrice,
-  iconOf,
   labelOf,
   toneOf,
 } from '../utils/labels';
@@ -39,7 +39,7 @@ export function ProductCard({ item }) {
   );
 }
 
-export function NeedCard({ item, i = 0 }) {
+export function NeedCard({ item, i = 0, footer = null }) {
   return (
     <article className="need-card">
       <div className={`need-image ${shade(i)}`}>
@@ -51,7 +51,8 @@ export function NeedCard({ item, i = 0 }) {
       <small><Clock aria-hidden="true" /> {item.duration ? `For ${item.duration}` : 'Duration is flexible'}</small>
       <small><Wallet aria-hidden="true" /> {item.budget > 0 ? `Budget ${formatPrice(item.budget)}` : 'No budget set'}</small>
       <small><MapPin aria-hidden="true" /> {item.location}</small>
-      <small><UserRound aria-hidden="true" /> {item.user_name || 'A community member'} · {formatDate(item.created_at)}</small>
+      <small className="by-line"><Avatar src={item.user_avatar_url} name={item.user_name} className="avatar tiny" /> {item.user_name || 'A community member'} · {formatDate(item.created_at)}</small>
+      {footer && <div className="need-footer">{footer}</div>}
     </article>
   );
 }

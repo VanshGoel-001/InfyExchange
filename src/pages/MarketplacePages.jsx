@@ -10,10 +10,11 @@ import { SkeletonCard } from '../components/ErrorBoundary';
 import { api, safe } from '../services/api';
 import { useLoad } from '../hooks/useLoad';
 import { InlineError, SectionBoundary, SkeletonList } from '../components/Section';
+import FilterBar from '../components/FilterBar';
+import { categoryPath } from '../utils/categories';
 import { currentPath } from '../utils/redirect';
 import { applyClientFilters } from '../utils/filters';
 import {
-  CATEGORIES,
   CONDITIONS,
   LISTING_STATUSES,
   LISTING_TYPES,
@@ -27,125 +28,6 @@ import { LIMITS, normalizePhone, phoneProblem, validateInterest } from '../utils
 import { useAuth } from '../context/AuthContext';
 import { useForm } from '../hooks/useForm';
 
-function Filters({ filters, setFilters, apply, clear, areaLoad }) {
-  const areas = areaLoad.data;
-  const change = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
-  const priceRangeWrong =
-    filters.min_price !== '' && filters.max_price !== '' && Number(filters.min_price) > Number(filters.max_price);
-  const area = areas?.find((a) => String(a.id) === String(filters.pickup_area_id));
-  const blockWrong =
-    filters.block_no !== '' && (Number(filters.block_no) < LIMITS.block[0] || Number(filters.block_no) > LIMITS.block[1]);
-
-  return (
-    <form
-      className="filters"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!priceRangeWrong && !blockWrong) apply();
-      }}
-    >
-      <div className="filters-head">
-        <b>Filters</b>
-        <button type="button" className="filter-clear" onClick={clear}>
-          Clear all
-        </button>
-      </div>
-
-      <label>
-        Search
-        <input value={filters.search} onChange={(e) => change('search', e.target.value)} placeholder="Search by listing name" />
-      </label>
-
-      <label>
-        Category
-        <select value={filters.category} onChange={(e) => change('category', e.target.value)}>
-          <option value="">All categories</option>
-          {CATEGORIES.map((x) => (
-            <option key={x.value} value={x.value}>{x.label}</option>
-          ))}
-        </select>
-      </label>
-
-      <label>
-        What is on offer
-        <select value={filters.listing_type} onChange={(e) => change('listing_type', e.target.value)}>
-          <option value="">Anything</option>
-          {LISTING_TYPES.map((x) => (
-            <option key={x.value} value={x.value}>{x.label}</option>
-          ))}
-        </select>
-      </label>
-
-      <label>
-        Condition
-        <select value={filters.condition} onChange={(e) => change('condition', e.target.value)}>
-          <option value="">Any condition</option>
-          {CONDITIONS.map((x) => (
-            <option key={x.value} value={x.value}>{x.label}</option>
-          ))}
-        </select>
-      </label>
-
-      <label>
-        Pickup area
-        <select
-          value={filters.pickup_area_id}
-          disabled={!areas}
-          onChange={(e) => setFilters((f) => ({ ...f, pickup_area_id: e.target.value, block_no: '' }))}
-        >
-          <option value="">{areas || areaLoad.status === 'ready' ? 'Any area' : 'Unavailable'}</option>
-          {areas?.map((x) => (
-            <option key={x.id} value={x.id}>{x.name}</option>
-          ))}
-        </select>
-      </label>
-      {areaLoad.status === 'failed' && !areas && <InlineError error={areaLoad.error} context="generic" onRetry={areaLoad.reload} />}
-
-      {area?.has_blocks && (
-        <label>
-          Block no.
-          <input
-            inputMode="numeric"
-            value={filters.block_no}
-            onChange={(e) => change('block_no', e.target.value.replace(/\D/g, '').slice(0, 3))}
-            placeholder="Optional, 1 to 100"
-          />
-          {blockWrong && <small className="field-error" role="alert">Block number must be between 1 and 100.</small>}
-        </label>
-      )}
-
-      <fieldset className="price-range">
-        <legend>Price (₹)</legend>
-        <div className="inline">
-          <input
-            type="number"
-            min="0"
-            inputMode="numeric"
-            aria-label="Minimum price"
-            value={filters.min_price}
-            onChange={(e) => change('min_price', e.target.value)}
-            placeholder="From"
-          />
-          <input
-            type="number"
-            min="0"
-            inputMode="numeric"
-            aria-label="Maximum price"
-            value={filters.max_price}
-            onChange={(e) => change('max_price', e.target.value)}
-            placeholder="To"
-          />
-        </div>
-        {priceRangeWrong && <small className="field-error" role="alert">“From” must not be higher than “To”.</small>}
-      </fieldset>
-
-      <button type="submit" className="primary" disabled={priceRangeWrong || blockWrong}>
-        Show results
-      </button>
-    </form>
-  );
-}
-
 export function ListingsPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -157,9 +39,6 @@ export function ListingsPage() {
   const areaLoad = useLoad(() => api.pickupAreas(), []);
 
   const mine = params.get('scope') === 'mine';
-  const keys = ['search', 'category', 'listing_type', 'condition', 'pickup_area_id', 'block_no', 'min_price', 'max_price'];
-  const initial = Object.fromEntries(keys.map((k) => [k, params.get(k) || '']));
-  const [filters, setFilters] = useState(initial);
 
   // Only the newest request may update the screen: a slow answer to an earlier search must not overwrite it.
   const latest = useRef(0);
@@ -187,29 +66,17 @@ export function ListingsPage() {
     }
     if (mine && authLoading) return;
 
-    const q = Object.fromEntries(params.entries());
-    const next = { ...Object.fromEntries(keys.map((k) => [k, ''])), ...q };
-    delete next.scope;
-    setFilters(next);
-    load(q);
+    load(Object.fromEntries(params.entries()));
   }, [params.toString(), mine, token, user, authLoading]);
 
-  const apply = () => {
-    setParams(Object.fromEntries(Object.entries({ ...filters, ...(mine ? { scope: 'mine' } : {}) }).filter(([, v]) => v !== '')));
-  };
-
-  const clear = () => {
-    setFilters(Object.fromEntries(keys.map((k) => [k, ''])));
-    setParams(mine ? { scope: 'mine' } : {});
-  };
+  const clear = () => setParams(mine ? { scope: 'mine' } : {});
 
   const filtered = Object.keys(Object.fromEntries(params.entries())).some((key) => key !== 'scope');
 
   return (
     <>
       <Header />
-      <div className="page-layout catalogue-layout">
-        <SectionBoundary name="filters" context="generic"><Filters filters={filters} setFilters={setFilters} apply={apply} clear={clear} areaLoad={areaLoad} /></SectionBoundary>
+      <div className="page-layout catalogue-layout filterbar-layout">
         <main>
           <Banner
             title={mine ? 'My listings' : 'Browse listings'}
@@ -225,6 +92,8 @@ export function ListingsPage() {
             </p>
           )}
 
+          <SectionBoundary name="filters" context="generic"><FilterBar params={params} setParams={setParams} areaLoad={areaLoad} mine={mine} /></SectionBoundary>
+
           <div className="listing-toolbar">
             <h2>
               {items === null ? (loading ? 'Loading…' : 'Listings') : `${items.length} ${items.length === 1 ? 'listing' : 'listings'}${filtered ? ' match your filters' : ''}`}
@@ -232,7 +101,7 @@ export function ListingsPage() {
           </div>
 
           <SectionBoundary name="listings list" context="listings">
-            {failure && <InlineError error={failure} context={filters.search ? 'search' : 'listings'} onRetry={() => load(Object.fromEntries(params.entries()))} />}
+            {failure && <InlineError error={failure} context={params.get('search') ? 'search' : 'listings'} onRetry={() => load(Object.fromEntries(params.entries()))} />}
 
             {items === null && loading && (
               <div className="grid listing-grid">
@@ -371,6 +240,38 @@ function InterestPanel({ item, id }) {
   );
 }
 
+/** A quiet "Report this listing" link for logged-in members who do not own it. */
+function ReportListing({ item }) {
+  const { token, user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(false);
+  const form = useForm({ reason: '' }, (v) => (v.reason.trim().length < 5 ? { reason: 'Say a little more about what is wrong.' } : {}), ['reason'], { context: 'enquiry' });
+
+  if (!user || user.id === item.owner_id) return null;
+
+  const send = form.handleSubmit(async (values) => {
+    await api.reportListing(item.id, values.reason.trim(), token);
+    setSent(true);
+  });
+
+  if (sent) return <p className="report-note" role="status">Thank you. The admins will look at it.</p>;
+
+  return open ? (
+    <form className="report-form" onSubmit={send} noValidate>
+      <Field label="What is wrong with this listing?" error={form.error('reason')} hint="For example: something that is not allowed on campus.">
+        <textarea {...form.bind('reason')} maxLength={500} rows={3} />
+      </Field>
+      <FormError failure={form.failure} onRetry={form.resubmit}>{form.formError}</FormError>
+      <div className="button-row">
+        <button className="danger compact" disabled={form.busy}>{form.busy ? 'Sending…' : 'Send report'}</button>
+        <button type="button" className="outline compact" onClick={() => setOpen(false)} disabled={form.busy}>Cancel</button>
+      </div>
+    </form>
+  ) : (
+    <button type="button" className="link-button report-link" onClick={() => setOpen(true)}>Report this listing</button>
+  );
+}
+
 // Keeps the writer's line breaks and shows four lines until "Read more" is pressed.
 function Description({ text }) {
   const body = useRef(null);
@@ -438,7 +339,7 @@ export function DetailPage() {
   }
 
   const specs = [
-    [Tag, 'Category', labelOf(CATEGORIES, item.category)],
+    [Tag, 'Category', categoryPath(item.category)],
     ...(item.brand ? [[BadgeCheck, 'Brand', item.brand]] : []),
     [Sparkles, 'Condition', labelOf(CONDITIONS, item.condition)],
     [MapPin, 'Pickup area', item.location],
@@ -486,6 +387,7 @@ export function DetailPage() {
             </div>
 
             <SectionBoundary name="enquiry panel" context="enquiry"><InterestPanel item={item} id={id} /></SectionBoundary>
+            <SectionBoundary name="report" context="generic"><ReportListing item={item} /></SectionBoundary>
           </aside>
 
           <SectionBoundary name="description" context="generic"><Description text={item.description} /></SectionBoundary>

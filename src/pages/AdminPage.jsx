@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Copy, Flag, Inbox, LayoutDashboard, Mail, MapPin, Megaphone, Package, ScrollText, Trash2, Users } from 'lucide-react';
+import { Check, Copy, Flag, Inbox, LayoutDashboard, Mail, MapPin, Megaphone, Package, ScrollText, Tags, Trash2, Users } from 'lucide-react';
 import { AppShell } from '../components/Layout';
 import { Banner, Pill } from '../components/Ui';
 import { useAuth } from '../context/AuthContext';
 import { api, safe, toFailure } from '../services/api';
 import { InlineError, SectionBoundary } from '../components/Section';
+import { CategorySheet } from '../components/CategoryPicker';
+import { categoryLabel } from '../utils/categories';
+import AdminCategories from './AdminCategories';
+import AdminListingReports from './AdminListingReports';
 import {
-  CATEGORIES,
   INTEREST_STATUSES,
   LISTING_STATUSES,
   LISTING_TYPES,
@@ -26,6 +29,7 @@ const TABS = [
   ['users', 'Members', Users],
   ['listings', 'Listings', Package],
   ['needs', 'Needs', Megaphone],
+  ['categories', 'Categories', Tags],
   ['removals', 'Removed', Trash2],
   ['areas', 'Pickup areas', MapPin],
   ['reports', 'Reports', Flag],
@@ -138,6 +142,7 @@ export default function AdminPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [copied, setCopied] = useState(null);
+  const [recategorise, setRecategorise] = useState(null);
 
   useEffect(() => {
     if (user && !user.is_admin) navigate('/profile', { replace: true });
@@ -151,6 +156,8 @@ export default function AdminPage() {
     else if (filter) query[{ users: 'status', removals: 'reason' }[name] ?? 'status_filter'] = filter;
     const params = Object.keys(query).length ? query : null;
     setError(null);
+    // The Categories tab loads and refreshes itself.
+    if (name === 'categories') return;
     if (name === 'overview') {
       // The counts and the latest log entries are separate requests: one failing must not hide the other.
       const [overview, log] = await Promise.all([safe(api.adminStats(token)), safe(api.adminAuditLogs({ limit: 5 }, token))]);
@@ -548,7 +555,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
               {rows.listings.items.map((item) => (
                 <div className="table-row" key={item.id} style={{ '--cols': '2fr 1.2fr .8fr 1.2fr .7fr .8fr' }}>
                   <b>{item.title} {item.review_due && <Pill tone="pending">Due for review</Pill>} <small>{item.owner_name} · {item.owner_email}</small></b>
-                  <small>{labelOf(CATEGORIES, item.category)} · {labelOf(LISTING_TYPES, item.listing_type)}</small>
+                  <small>{categoryLabel(item.category)} · {labelOf(LISTING_TYPES, item.listing_type)}</small>
                   <b>{formatPrice(item.price)}</b>
                   <span>
                     <select
@@ -564,6 +571,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
                   </span>
                   <small>{item.image_count} {item.image_count === 1 ? 'photo' : 'photos'}</small>
                   <span>
+                    <button className="outline compact" disabled={busyId === item.id} onClick={() => setRecategorise({ kind: 'LISTING', item })}>Category</button>
                     <button className="danger compact" disabled={busyId === item.id} onClick={() => removeListing(item)}>Delete</button>
                   </span>
                 </div>
@@ -590,10 +598,11 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
               {rows.needs.items.map((n) => (
                 <div className="table-row" key={n.id} style={{ '--cols': '2fr 1.4fr .8fr 1fr .8fr' }}>
                   <b>{n.title} <small>{n.user_name} · {n.user_email}</small></b>
-                  <small>{labelOf(CATEGORIES, n.category)} · {labelOf(NEED_TYPES, n.need_type)}</small>
+                  <small>{categoryLabel(n.category)} · {labelOf(NEED_TYPES, n.need_type)}</small>
                   <b>{n.budget > 0 ? formatPrice(n.budget) : '—'}</b>
                   <span><Pill tone={toneOf(NEED_STATUSES, n.status)}>{labelOf(NEED_STATUSES, n.status)}</Pill></span>
                   <span>
+                    <button className="outline compact" disabled={busyId === n.id} onClick={() => setRecategorise({ kind: 'NEED', item: n })}>Category</button>
                     <button className="danger compact" disabled={busyId === n.id} onClick={() => removeNeed(n)}>Delete</button>
                   </span>
                 </div>
@@ -602,6 +611,26 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
           )}
           {rows.needs && !rows.needs.items.length && <p className="empty">No needs found.</p>}
         </section>
+      )}
+
+      {tab === 'categories' && <AdminCategories />}
+
+      {recategorise && (
+        <CategorySheet
+          kind={recategorise.kind}
+          title={`Category for “${recategorise.item.title}”`}
+          onClose={() => setRecategorise(null)}
+          onPick={(slug) => {
+            const { kind, item } = recategorise;
+            setRecategorise(null);
+            act({
+              id: item.id,
+              call: () => (kind === 'LISTING' ? api.adminListingCategory(item.id, slug, token) : api.adminNeedCategory(item.id, slug, token)),
+              done: `“${item.title}” is now in ${categoryLabel(slug)}.`,
+              reload: kind === 'LISTING' ? 'listings' : 'needs',
+            });
+          }}
+        />
       )}
 
       {tab === 'removals' && (
@@ -624,7 +653,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
                   <b>
                     {r.title}
                     <small>
-                      {[r.kind === 'NEED' ? 'Need' : 'Listing', labelOf(CATEGORIES, r.category), labelOf(r.kind === 'NEED' ? NEED_TYPES : LISTING_TYPES, r.item_type), r.amount > 0 ? formatPrice(r.amount) : '']
+                      {[r.kind === 'NEED' ? 'Need' : 'Listing', categoryLabel(r.category), labelOf(r.kind === 'NEED' ? NEED_TYPES : LISTING_TYPES, r.item_type), r.amount > 0 ? formatPrice(r.amount) : '']
                         .filter(Boolean)
                         .join(' · ')}
                     </small>
@@ -702,6 +731,8 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
           )}
         </section>
       )}
+
+      {tab === 'reports' && <AdminListingReports />}
 
       {tab === 'reports' && (
         <section className="panel table">

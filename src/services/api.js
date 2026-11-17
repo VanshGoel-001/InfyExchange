@@ -207,6 +207,9 @@ export const api = {
   completeProfile: (body, token) => request('/users/me/complete-profile', { method: 'POST', body, token }),
   updateProfile: (body, token) => request('/users/me', { method: 'PATCH', body, token }),
   updatePhone: (phone, token) => request('/users/me/phone', { method: 'PATCH', body: { phone }, token }),
+  exportData: (token) => request('/users/me/export', { token }),
+  sendDeleteCode: (token) => request('/users/me/delete-code', { method: 'POST', token }),
+  deleteAccount: (body, token) => request('/users/me', { method: 'DELETE', body, token }),
   setPassword: (body, token) => request('/users/me/password', { method: 'POST', body, token }),
   uploadAvatar: (file, token) => {
     const body = new FormData();
@@ -225,6 +228,7 @@ export const api = {
   // Listings
   listings: (query) => request(`/listings${query ? `?${new URLSearchParams(query)}` : ''}`),
   pickupAreas: () => request('/pickup-areas'),
+  categories: () => request('/categories'),
   listing: (id) => request(`/listings/${id}`),
   // `key` is an Idempotency-Key: the same key sent again returns the first result instead of creating a second.
   createListing: (body, token, signal, key) => request('/listings', { method: 'POST', body, token, signal, headers: withKey(key) }),
@@ -236,9 +240,18 @@ export const api = {
   markReturned: (id, token) => request(`/listings/${id}/mark-returned`, { method: 'POST', token }),
 
   // Needs
+  offerOnNeed: (needId, body, token) => request(`/needs/${needId}/offers`, { method: 'POST', body, token }),
+  offersReceived: (token) => request('/offers/received', { token }),
+  offersSent: (token) => request('/offers/sent', { token }),
+  acceptOffer: (id, token) => request(`/offers/${id}/accept`, { method: 'PATCH', token }),
+  declineOffer: (id, token) => request(`/offers/${id}/decline`, { method: 'PATCH', token }),
+  reportListing: (id, reason, token) => request(`/listings/${id}/report`, { method: 'POST', body: { reason }, token }),
+  adminListingReports: (query, token) => request(`/admin/listing-reports${query ? `?${new URLSearchParams(query)}` : ''}`, { token }),
+  adminDecideListingReport: (id, body, token) => request(`/admin/listing-reports/${id}`, { method: 'PATCH', body, token }),
   needs: (query) => request(`/needs${query ? `?${new URLSearchParams(query)}` : ''}`),
   createNeed: (body, token, signal, key) => request('/needs', { method: 'POST', body, token, signal, headers: withKey(key) }),
   myNeeds: (token) => requestAll('/needs/me', token),
+  deleteNeed: (id, token, reason) => request(`/needs/${id}`, { method: 'DELETE', body: reason ? { reason } : undefined, token }),
 
   // Interests & Interactions
   createInterest: (id, body, token, key) => request(`/interests/listing/${id}`, { method: 'POST', body, token, headers: withKey(key) }),
@@ -277,6 +290,12 @@ export const api = {
   adminNeeds: (query, token) => request(`/admin/needs${query ? `?${new URLSearchParams(query)}` : ''}`, { token }),
   adminDeleteNeed: (id, reason, token) => request(`/admin/needs/${id}`, { method: 'DELETE', body: { reason }, token }),
   adminRemovals: (query, token) => request(`/admin/removals${query ? `?${new URLSearchParams(query)}` : ''}`, { token }),
+  adminCategories: (token) => request('/admin/categories', { token }),
+  adminCreateCategory: (body, token) => request('/admin/categories', { method: 'POST', body, token }),
+  adminUpdateCategory: (id, body, token) => request(`/admin/categories/${id}`, { method: 'PATCH', body, token }),
+  adminMergeCategory: (id, intoId, token) => request(`/admin/categories/${id}/merge`, { method: 'POST', body: { into_id: intoId }, token }),
+  adminListingCategory: (id, category, token) => request(`/admin/listings/${id}/category`, { method: 'PATCH', body: { category }, token }),
+  adminNeedCategory: (id, category, token) => request(`/admin/needs/${id}/category`, { method: 'PATCH', body: { category }, token }),
   adminPickupAreas: (token) => request('/admin/pickup-areas', { token }),
   adminCreatePickupArea: (body, token) => request('/admin/pickup-areas', { method: 'POST', body, token }),
   adminUpdatePickupArea: (id, body, token) => request(`/admin/pickup-areas/${id}`, { method: 'PATCH', body, token }),

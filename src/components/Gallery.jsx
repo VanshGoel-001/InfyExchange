@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { iconOf } from '../utils/labels';
+import { iconOf } from '../utils/categories';
 import Photo from './Photo';
 
 // Every photo sits in a fixed 4:3 frame and is shown whole (object-fit: contain), so nothing is cropped

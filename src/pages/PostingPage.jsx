@@ -9,7 +9,8 @@ import { useForm } from '../hooks/useForm';
 import { api } from '../services/api';
 import { InlineError } from '../components/Section';
 import { useLoad } from '../hooks/useLoad';
-import { CATEGORIES, CONDITIONS, LISTING_TYPES, NEED_TYPES, RENT_UNITS } from '../utils/labels';
+import CategoryPicker from '../components/CategoryPicker';
+import { CANNOT_LIST, CONDITIONS, LISTING_TYPES, NEED_TYPES, RENT_UNITS } from '../utils/labels';
 import { IMAGE_TYPES, LIMITS, normalizePhone, phoneProblem, readImageWidth, validateListing, validateNeed } from '../utils/validate';
 
 const LISTING_FIELDS = ['phone', 'brand', 'title', 'category', 'listing_type', 'price', 'price_unit', 'condition', 'pickup_area_id', 'block_no', 'description', 'images'];
@@ -27,7 +28,7 @@ function ChoiceGroup({ legend, name, options, value, onChange }) {
         {options.map((option) => (
           <label key={option.value} className={`option${value === option.value ? ' selected' : ''}`}>
             <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
-            {option.verb}
+            {option.verb ?? option.label}
           </label>
         ))}
       </div>
@@ -185,6 +186,7 @@ export default function PostingPage({ need = false }) {
           ) : (
           <form className="form-card" onSubmit={submit} noValidate>
             <h2>{need ? 'What do you need?' : 'About your item'}</h2>
+            <p className="cannot-list" role="note">{CANNOT_LIST}</p>
 
             <Field label={need ? 'What are you looking for?' : 'Item name'} required error={error('title')}>
               <input
@@ -200,14 +202,7 @@ export default function PostingPage({ need = false }) {
               </Field>
             )}
 
-            <Field label="Category" required error={error('category')}>
-              <select {...bind('category')}>
-                <option value="" disabled>Choose a category</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
-                ))}
-              </select>
-            </Field>
+            <CategoryPicker value={values.category} onChange={(slug) => set('category', slug)} kind={need ? 'NEED' : 'LISTING'} title={values.title} error={error('category')} />
 
             <ChoiceGroup
               legend={need ? 'How would you like to get it?' : 'What do you want to do with it?'}
@@ -224,11 +219,7 @@ export default function PostingPage({ need = false }) {
                 </Field>
                 {isRent && (
                   <Field label="Charged" required error={error('price_unit')}>
-                    <select {...bind('price_unit')}>
-                      {RENT_UNITS.map((u) => (
-                        <option key={u.value} value={u.value}>{u.label}</option>
-                      ))}
-                    </select>
+                    <ChoiceGroup legend="" name="price_unit" options={RENT_UNITS} value={values.price_unit} onChange={(value) => set('price_unit', value)} />
                   </Field>
                 )}
               </div>
@@ -236,14 +227,10 @@ export default function PostingPage({ need = false }) {
             {!need && !isPaid && <p className="form-lead">No price needed: this one is free.</p>}
 
             {!need && (
-              <Field label="Condition" required error={error('condition')}>
-                <select {...bind('condition')}>
-                  <option value="" disabled>Choose the condition</option>
-                  {CONDITIONS.map((c) => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
-                </select>
-              </Field>
+              <>
+                <ChoiceGroup legend="Condition" name="condition" options={CONDITIONS} value={values.condition} onChange={(value) => set('condition', value)} />
+                {error('condition') && <small className="field-error" role="alert">{error('condition')}</small>}
+              </>
             )}
 
             {need && (
@@ -265,21 +252,20 @@ export default function PostingPage({ need = false }) {
               </Field>
             ) : (
               <div className="two">
-                <Field label="Pickup area" required error={error('pickup_area_id')}>
-                  <select
-                    {...bind('pickup_area_id')}
-                    onChange={(event) => {
-                      set('pickup_area_id', event.target.value);
+                <div>
+                  <ChoiceGroup
+                    legend="Pickup area"
+                    name="pickup_area_id"
+                    options={(areas ?? []).map((a) => ({ value: String(a.id), label: a.name }))}
+                    value={String(values.pickup_area_id)}
+                    onChange={(value) => {
+                      set('pickup_area_id', value);
                       set('block_no', '');
                     }}
-                  >
-                    <option value="" disabled>Choose a pickup area</option>
-                    {areas?.map((a) => (
-                      <option key={a.id} value={a.id}>{a.name}</option>
-                    ))}
-                  </select>
+                  />
+                  {error('pickup_area_id') && <small className="field-error" role="alert">{error('pickup_area_id')}</small>}
                   {areaLoad.status === 'failed' && !areas && <InlineError error={areaLoad.error} onRetry={areaLoad.reload} />}
-                </Field>
+                </div>
                 {area?.has_blocks && (
                   <Field label="Block no., optional" error={error('block_no')}>
                     <input

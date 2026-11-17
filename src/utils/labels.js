@@ -1,18 +1,7 @@
-// Single source of truth for what the backend's enum values look like to a person.
+// Single source of truth for what the backend's enum values look like to a person. (Categories are not here:
+// they come from the API, see utils/categories.js.)
 // The API speaks in codes (SELL, TABLE_TENNIS, SP_L1); screens must never show those.
 // Add a value here when the backend gains one, and every dropdown, badge and table follows.
-
-export const CATEGORIES = [
-  { value: 'BADMINTON', label: 'Badminton', icon: '🏸' },
-  { value: 'TABLE_TENNIS', label: 'Table tennis', icon: '🏓' },
-  { value: 'POOL_SNOOKER', label: 'Pool / Snooker', icon: '🎱' },
-  { value: 'SQUASH', label: 'Squash', icon: '🥎' },
-  { value: 'TENNIS', label: 'Tennis', icon: '🎾' },
-  { value: 'CRICKET', label: 'Cricket', icon: '🏏' },
-  { value: 'FOOTBALL', label: 'Football', icon: '⚽' },
-  { value: 'BASKETBALL', label: 'Basketball', icon: '🏀' },
-  { value: 'OTHER', label: 'Other', icon: '📦' },
-];
 
 // label = how it reads on a badge or filter; verb = how it reads when you post.
 export const LISTING_TYPES = [
@@ -107,7 +96,6 @@ const humanise = (value) => {
 export const find = (list, value) => list.find((item) => item.value === value);
 export const labelOf = (list, value) => (value == null || value === '' ? '' : find(list, value)?.label ?? humanise(value));
 export const toneOf = (list, value) => find(list, value)?.tone ?? 'blue';
-export const iconOf = (value) => find(CATEGORIES, value)?.icon ?? '📦';
 
 // The one way a rupee amount is written anywhere in the SPA: ₹ and Indian digit grouping (12,34,567).
 // The server does the same for notification text (backend/app/utils/money.py); keep them in step.
@@ -168,3 +156,7 @@ export const initials = (name) => {
   if (parts.length === 1) return parts[0].slice(0, 2).join('').toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
+
+// What may not be posted. Shown above the posting forms and repeated on the privacy page.
+export const CANNOT_LIST =
+  'Not allowed on campus: kitchen goods and appliances, alcohol, medicines, weapons, counterfeit goods, and opened, home-cooked or perishable food. Packaged food and supplements must be sealed and unexpired.';

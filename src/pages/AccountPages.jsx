@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Inbox, Megaphone, Package, Pencil, Send } from 'lucide-react';
 import { AppShell } from '../components/Layout';
-import { Banner, Field, Flash, FormError, Pill } from '../components/Ui';
+import { Avatar, Banner, Field, Flash, FormError, Pill } from '../components/Ui';
 import { api, safe, toFailure } from '../services/api';
 import { InlineError, SectionBoundary } from '../components/Section';
 import { useLoad } from '../hooks/useLoad';
@@ -24,7 +24,7 @@ import {
   toneOf,
 } from '../utils/labels';
 import { todayISO, validatePriceEdit, validateProfileEdit } from '../utils/validate';
-import { EmailCard, PasswordCard, PhoneRow, PhotoControl } from './ProfileSettings';
+import { DataCard, EmailCard, PasswordCard, PhoneRow, PhotoControl } from './ProfileSettings';
 
 function EditProfileForm({ user, token, onDone }) {
   const { setUser } = useAuth();
@@ -123,6 +123,7 @@ export function ProfilePage() {
           </div>
           <EmailCard />
           <PasswordCard />
+          <DataCard />
         </section>
 
         <section>
@@ -221,6 +222,9 @@ export function ActivityPage() {
         </SectionBoundary>
         <SectionBoundary name="sent enquiries" context="generic">
           <SentRequests items={data ? data.sent : null} loading={loading} token={token} />
+        </SectionBoundary>
+        <SectionBoundary name="offers" context="generic">
+          <Offers token={token} />
         </SectionBoundary>
       </div>
     </AppShell>
@@ -357,24 +361,34 @@ export function MyListingsPage() {
 }
 
 /** Deleting asks why first, so the reason is kept (and shows up in the admin's Removed tab). One tap, then confirm. */
-function RemovePanel({ item, busy, onConfirm, onCancel }) {
+const NEED_REASONS = [
+  { value: 'OWNER_SOLD', choice: 'I found it' },
+  { value: 'OWNER_UNAVAILABLE', choice: 'I no longer need it' },
+  { value: 'OWNER_MISTAKE', choice: 'Posted by mistake' },
+  { value: 'OWNER_DELETED', choice: 'Another reason' },
+];
+
+function RemovePanel({ item, busy, onConfirm, onCancel, noun = 'listing' }) {
   const [reason, setReason] = useState('');
+  const options = noun === 'need' ? NEED_REASONS : OWNER_REMOVAL_REASONS;
 
   return (
     <div className="remove-panel" role="group" aria-label={`Delete ${item.title}`}>
       <b>Why are you deleting it?</b>
       <div className="remove-reasons">
-        {OWNER_REMOVAL_REASONS.map((option) => (
+        {options.map((option) => (
           <label key={option.value}>
-            <input type="radio" name={`remove-${item.id}`} checked={reason === option.value} onChange={() => setReason(option.value)} disabled={busy} />
+            <input type="radio" name={`remove-${noun}-${item.id}`} checked={reason === option.value} onChange={() => setReason(option.value)} disabled={busy} />
             {option.choice}
           </label>
         ))}
       </div>
-      <small>Everyone with an open enquiry will be told it was removed and their chat ends. This cannot be undone.</small>
+      <small>
+        {noun === 'need' ? 'It stops showing to other trainees.' : 'Everyone with an open enquiry will be told it was removed and their chat ends.'} This cannot be undone.
+      </small>
       <div className="button-row">
         <button type="button" className="danger compact" disabled={!reason || busy} onClick={() => onConfirm(reason)}>
-          {busy ? 'Deleting…' : 'Delete listing'}
+          {busy ? 'Deleting…' : `Delete ${noun}`}
         </button>
         <button type="button" className="outline compact" onClick={onCancel} disabled={busy}>Cancel</button>
       </div>
@@ -411,6 +425,26 @@ export function MyNeedsPage() {
   const needsLoad = useLoad(() => api.myNeeds(token), [token]);
   const items = needsLoad.data;
   const loading = needsLoad.status === 'loading';
+  const [removing, setRemoving] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const remove = async (item, reason) => {
+    setBusy(item.id);
+    setError('');
+    setNotice('');
+    try {
+      await api.deleteNeed(item.id, token, reason);
+      setRemoving(null);
+      setNotice(`“${item.title}” was deleted.`);
+      await needsLoad.reload();
+    } catch (e) {
+      setError(failureCopy(toFailure(e), 'generic').text);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
     <AppShell>
@@ -420,12 +454,20 @@ export function MyNeedsPage() {
         <p>{items ? `${items.length} ${items.length === 1 ? 'need' : 'needs'}` : loading ? 'Loading…' : '—'}</p>
         <Link className="primary" to="/needs/new">Post a need</Link>
       </div>
+      {error && <p role="alert" className="error">{error}</p>}
+      {notice && <p role="status" className="flash">{notice}</p>}
       {needsLoad.status === 'failed' && <InlineError error={needsLoad.error} context="needs" onRetry={needsLoad.reload} />}
 
       <section className="my-items-grid my-needs-grid">
         {items?.map((item, index) => (
           <article className="my-item" key={item.id}>
             <NeedCard item={item} i={index} />
+            {removing === item.id && (
+              <RemovePanel noun="need" item={item} busy={busy === item.id} onConfirm={(reason) => remove(item, reason)} onCancel={() => setRemoving(null)} />
+            )}
+            <div className="my-item-actions">
+              <button className="danger" disabled={busy === item.id || removing === item.id} onClick={() => { setNotice(''); setRemoving(item.id); }}>Delete</button>
+            </div>
           </article>
         ))}
       </section>
@@ -450,7 +492,7 @@ function Requests({ items, loading, onRespond, busy, token }) {
       {items?.map((item) => (
         <div className="request" key={item.id}>
           <div className="request-main">
-            <b>{item.interested_user_name}{item.interested_user_role && <small> · {labelOf(ROLES, item.interested_user_role)}</small>}</b>
+            <b><Avatar src={item.interested_user_avatar_url} name={item.interested_user_name} className="avatar tiny" /> {item.interested_user_name}{item.interested_user_role && <small> · {labelOf(ROLES, item.interested_user_role)}</small>}</b>
             <Link to={`/listings/${item.listing_id}`}>{item.listing_title}</Link>
             <p>{item.message ? `“${item.message}”` : 'No message'}</p>
             <small>{formatDate(item.created_at)}</small>
@@ -471,6 +513,75 @@ function Requests({ items, loading, onRespond, busy, token }) {
         </div>
       ))}
       {items && !loading && !items.length && <p className="empty">No one has enquired about your listings yet.</p>}
+    </section>
+  );
+}
+
+/** Offers: people who offered an item for my needs (accept or decline), and offers I made. */
+function Offers({ token }) {
+  const received = useLoad(() => api.offersReceived(token), [token]);
+  const sent = useLoad(() => api.offersSent(token), [token]);
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState('');
+
+  const answer = async (offer, accept) => {
+    setBusy(offer.id);
+    setError('');
+    try {
+      await (accept ? api.acceptOffer(offer.id, token) : api.declineOffer(offer.id, token));
+      await received.reload();
+    } catch (e) {
+      setError(failureCopy(toFailure(e), 'generic').text);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const nothing = !(received.data?.length || sent.data?.length);
+  if (nothing && received.status !== 'failed' && sent.status !== 'failed') return null;
+
+  return (
+    <section className="panel request-panel offers-panel">
+      <h2>Offers <small>({(received.data?.length ?? 0) + (sent.data?.length ?? 0)})</small></h2>
+      {error && <p role="alert" className="error">{error}</p>}
+      {received.status === 'failed' && !received.data && <InlineError error={received.error} context="generic" onRetry={received.reload} />}
+      {received.data?.map((offer) => (
+        <div className="request" key={`r${offer.id}`}>
+          <div className="request-main">
+            <b><Avatar src={offer.offerer_avatar_url} name={offer.offerer_name} className="avatar tiny" /> {offer.offerer_name} offered “{offer.listing_title}”</b>
+            <p>For your need “{offer.need_title}” · {formatPrice(offer.listing_price, offer.listing_price_unit)}</p>
+            {offer.message && <p>“{offer.message}”</p>}
+            <small>{formatDate(offer.created_at)}</small>
+          </div>
+          <div className="request-side">
+            <Pill tone={offer.status === 'ACCEPTED' ? 'status' : offer.status === 'DECLINED' ? 'pink' : 'pending'}>
+              {offer.status === 'ACCEPTED' ? 'Accepted' : offer.status === 'DECLINED' ? 'Declined' : 'Waiting for you'}
+            </Pill>
+            {offer.status === 'PENDING' && (
+              <div className="button-row">
+                <button className="primary compact" disabled={busy === offer.id} onClick={() => answer(offer, true)}>Accept</button>
+                <button className="outline compact" disabled={busy === offer.id} onClick={() => answer(offer, false)}>Decline</button>
+              </div>
+            )}
+            {offer.interest_id && <Link className="outline compact" to={`/chats/${offer.interest_id}`}>Open chat</Link>}
+          </div>
+        </div>
+      ))}
+      {sent.data?.map((offer) => (
+        <div className="request" key={`s${offer.id}`}>
+          <div className="request-main">
+            <b>You offered “{offer.listing_title}” to {offer.need_owner_name}</b>
+            <p>For “{offer.need_title}”</p>
+            <small>{formatDate(offer.created_at)}</small>
+          </div>
+          <div className="request-side">
+            <Pill tone={offer.status === 'ACCEPTED' ? 'status' : offer.status === 'DECLINED' ? 'pink' : 'pending'}>
+              {offer.status === 'ACCEPTED' ? 'Accepted' : offer.status === 'DECLINED' ? 'Declined' : 'Waiting'}
+            </Pill>
+            {offer.interest_id && <Link className="outline compact" to={`/chats/${offer.interest_id}`}>Open chat</Link>}
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

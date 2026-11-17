@@ -35,6 +35,9 @@ const ACTIONS = {
   price_changed: 'changed the price',
   item_returned: 'marked it as returned',
   listing_removed: 'removed a listing',
+  offer_received: 'offered an item for your need',
+  offer_accepted: 'accepted your offer',
+  offer_declined: 'declined your offer',
 };
 
 const RECEIVED = {
@@ -47,8 +50,8 @@ const RECEIVED = {
 const ADMIN_REMOVAL = { listing_removed_by_admin: 'listing', need_removed_by_admin: 'need' };
 const NO_SENDER = new Set(['enquiry_expired', 'enquiry_closed', ...Object.keys(ADMIN_REMOVAL)]);
 
-const CHAT_KINDS = new Set(['new_message', 'enquiry_accepted', 'deal_closed', 'price_changed', 'item_returned', 'completion_reminder', 'received_answer']);
-const ENQUIRY_KINDS = new Set(['enquiry_received', 'enquiry_declined', 'enquiry_closed', 'enquiry_expired']);
+const CHAT_KINDS = new Set(['new_message', 'offer_accepted', 'enquiry_accepted', 'deal_closed', 'price_changed', 'item_returned', 'completion_reminder', 'received_answer']);
+const ENQUIRY_KINDS = new Set(['offer_received', 'offer_declined', 'enquiry_received', 'enquiry_declined', 'enquiry_closed', 'enquiry_expired']);
 
 /**
  * Everything a row needs, or null when the notification must not be shown (it needs a sender and has none).
@@ -79,6 +82,7 @@ export function describeNotification(item) {
   let secondary = listing;
   if (item.kind === 'new_message' && item.detail) secondary = plainPreview(item.detail);
   if (item.kind === 'price_changed' && item.detail) secondary = [clip(item.detail, 40), listing].filter(Boolean).join(' · ');
+  if (item.kind === 'offer_received' && item.detail) secondary = [listing, `for “${clip(item.detail, 40)}”`].filter(Boolean).join(' · ');
   // The reason matters more than the title, so it gets room to wrap.
   const removal = item.kind in ADMIN_REMOVAL;
   if (removal) secondary = [listing && `“${listing}”`, item.detail && `Reason: ${clip(item.detail, 120)}`].filter(Boolean).join(' · ');
