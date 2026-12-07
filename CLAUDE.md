@@ -117,9 +117,9 @@ Where to look for what: endpoints & rules → `wiki/API-Reference.md`; tables �
 - Tests use SQLite: they won't catch Postgres-specific behaviour (native enums, `ILIKE`, advisory locks, varchar overflow → 500).
 - Rate limiters are in-memory, per process. Tests clear them in the autouse fixture; if you add a limiter, add it to that list in `conftest.py`.
 - No admin can be created via the API at first – set `is_admin` in the DB.
-- `PUT /listings/{id}` and `DELETE /needs/{id}` exist but the SPA doesn't call them, and the API has no way to respond to a need. Don't assume UI parity with the API.
+- The SPA does not call every API route; run `python scripts/security/openapi_diff.py` to see offered vs consumed routes. A need is answered only through an offer (`routers/offers.py`). Don't assume UI parity with the API.
 - `App.jsx`, `AuthContext.jsx`, `Cards.jsx`, `Ui.jsx`, `HomePage.jsx` are dense one-liners. Edit minimally; don't reformat unprompted (that's a separate, reviewable change).
-- Admin listing deletion doesn't remove Cloudinary images (known bug, see wiki). Don't "fix" it as a drive-by unless asked – but don't copy the pattern.
+- Removing images from Cloudinary is best-effort: a failure is logged and never fails the delete, so a few orphans are possible. Keep that pattern.
 
 ---
 

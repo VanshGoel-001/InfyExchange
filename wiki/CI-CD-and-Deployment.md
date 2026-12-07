@@ -6,9 +6,9 @@ All automation is in `.github/workflows/`:
 
 | File | Trigger | Purpose |
 | --- | --- | --- |
-| `ci.yml` | push to `main`, `ship`, `deploy/neon-cloudrun-cloudflare-pages`; every pull request | Quality and security gates; on the deploy branch it also calls the two deploy workflows |
-| `cloud-run-deploy.yml` | `workflow_call` from `ci.yml` | Build, scan and deploy the API to Cloud Run |
-| `pages-deploy.yml` | `workflow_call` from `ci.yml` | Build the SPA and deploy to Cloudflare Pages |
+| `ci.yml` | push to `main`, `ship`, `deploy/neon-cloudrun-cloudflare-pages`; every pull request | Quality and security checks only. It does not deploy |
+| `cloud-run-deploy.yml` | `workflow_call` (nothing calls it) | Legacy: build, scan and deploy the API from GitHub. Not used |
+| `pages-deploy.yml` | `workflow_call` (nothing calls it) | Legacy: build the SPA and deploy it from GitHub. Not used |
 
 Dependabot (`.github/dependabot.yml`) opens grouped weekly update PRs for GitHub Actions, npm (`/`), pip (`/backend`) and Docker (`/backend`).
 
@@ -27,7 +27,12 @@ flowchart TD
     end
 ```
 
-`ci.yml` no longer deploys. Production is deployed outside GitHub Actions: a Cloud Build trigger on the deploy branch builds and deploys Cloud Run, and Cloudflare Pages builds from Git (the Pages setup is as reported by the owner, not verified here). Neither waits for CI. `cloud-run-deploy.yml` and `pages-deploy.yml` are kept but no job calls them, so the two sections below describe unused workflows. `dependency-review` runs only on pull requests.
+`ci.yml` does not deploy. **A push to the deploy branch is deployed by two services outside GitHub Actions, with no approval step and without waiting for CI:**
+
+- **API:** a Cloud Build trigger on `deploy/neon-cloudrun-cloudflare-pages` builds the service from source (`backend/Dockerfile`) and creates a new Cloud Run revision. Only the image changes; the service's variables and settings are managed by hand on Cloud Run.
+- **Site:** Cloudflare Pages builds from Git (as reported by the owner, not verified here).
+
+Because CI no longer gates the deploy, a red check does not stop a release: look at CI before you push. `cloud-run-deploy.yml` and `pages-deploy.yml` are kept but no job calls them, so the two "Legacy" sections below describe unused workflows. `dependency-review` runs only on pull requests.
 
 ## CI jobs in detail
 
@@ -43,9 +48,9 @@ flowchart TD
 
 All third-party actions are pinned to full commit SHAs (the version is kept in a trailing comment).
 
-## API deployment (`cloud-run-deploy.yml`)
+## Legacy: API deployment workflow (`cloud-run-deploy.yml`, not used)
 
-Runs in the `neon-staging` GitHub environment with `id-token: write`; a concurrency group (`cloud-run-neon-staging`, no cancellation) serialises deploys.
+Kept for reference; nothing calls it today. It runs in the `neon-staging` GitHub environment with `id-token: write`; a concurrency group (`cloud-run-neon-staging`, no cancellation) serialises deploys.
 
 1. **Authenticate** to Google Cloud with Workload Identity Federation (`google-github-actions/auth`), then `setup-gcloud` and `gcloud auth configure-docker <region>-docker.pkg.dev`.
 2. **Build and push** with `docker buildx build --platform linux/amd64 --provenance=mode=max --sbom=true`, tagged `<region>-docker.pkg.dev/<project>/<repo>/infyexchange-api:<git sha>`. The digest is read from BuildKit's metadata file and validated as `sha256:<64 hex>`; all later steps use `…/infyexchange-api@<digest>`.
@@ -63,7 +68,7 @@ Runs in the `neon-staging` GitHub environment with `id-token: write`; a concurre
 
 The container applies pending migrations at startup under an advisory lock (see [Data Model](Data-Model.md#migrations)); with `ENVIRONMENT=production` a failed migration stops the instance from starting, so Cloud Run will not route traffic to a bad revision.
 
-## SPA deployment (`pages-deploy.yml`)
+## Legacy: SPA deployment workflow (`pages-deploy.yml`, not used)
 
 1. Checkout the exact commit, Node 22, `npm ci`.
 2. Build with `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID` (repository variables, baked into the bundle). The build itself rejects a `VITE_API_BASE_URL` that does not end in `/api`.
@@ -75,10 +80,12 @@ The container applies pending migrations at startup under an advisory lock (see 
 
 ## One-time setup
 
-Follow the [Security Runbook](../docs/security/SECURITY_RUNBOOK.md) (Google Cloud, Neon, Cloudflare steps) and the [DevSecOps checklist](../docs/security/DEVSECOPS_PIPELINE.md#required-repository-and-cloud-settings) (GitHub protections). Variable and secret names are in the [Configuration Reference](Configuration-Reference.md#github-actions-variables-and-secrets). Two ordering points are easy to miss:
+Production as deployed today needs: a Cloud Build trigger on the deploy branch, a Cloudflare Pages project connected to the repository (with `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID` set as build variables there), and the API's environment variables set by hand on the Cloud Run service ([Configuration Reference](Configuration-Reference.md)). Two ordering points are easy to miss:
 
-- `VITE_API_BASE_URL` needs the Cloud Run service URL, so deploy the API first (or set the variable after the first API run) and then deploy Pages.
-- The Pages project's production branch should match the branch passed to `wrangler`, otherwise uploads become preview deployments.
+- `VITE_API_BASE_URL` needs the Cloud Run service URL, so deploy the API first and then the site.
+- The Pages project's production branch should be the deploy branch, otherwise a push is only a preview deployment.
+
+The GitHub variables and secrets listed in the [Configuration Reference](Configuration-Reference.md#github-actions-variables-and-secrets) and the Workload Identity setup in the [Security Runbook](../docs/security/SECURITY_RUNBOOK.md) are needed only to bring the legacy workflows back.
 
 ## Releasing
 
@@ -95,5 +102,5 @@ Follow the [Security Runbook](../docs/security/SECURITY_RUNBOOK.md) (Google Clou
 
 ## Branch notes
 
-- `main` and `ship` run CI only. The pipeline doc states `main` uses a separate Oracle/Cloudflare strategy that is not in this repository; these workflows deploy only from `deploy/neon-cloudrun-cloudflare-pages`.
+- `main` and `ship` run CI only. The pipeline doc states `main` uses a separate Oracle/Cloudflare strategy that is not in this repository; production deploys only from `deploy/neon-cloudrun-cloudflare-pages`.
 - The repository's git history shows the progression from a Caddy-based deployment to Cloud Run + Pages (`Add Caddy deployment and CI setup` → `Deploy Neon backend on Cloud Run and Pages` → `Run branch deployments from CI` → hardening commits).

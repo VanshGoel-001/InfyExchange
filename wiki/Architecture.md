@@ -11,9 +11,9 @@ flowchart LR
     CR -- TLS --> N[(Neon PostgreSQL)]
     CR -- HTTPS upload / destroy --> CL[Cloudinary]
     B -- HTTPS images --> CL
-    GSM[Secret Manager] -. secrets at start .-> CR
-    GH[GitHub Actions] -- WIF / OIDC --> CR
-    GH -- wrangler --> CF
+    GSM[Secret Manager<br/>intended, not used today] -.-> CR
+    GH[GitHub repo] -- Cloud Build trigger --> CR
+    GH -- Pages Git integration --> CF
 ```
 
 | Component | Technology | Responsibility |
@@ -22,8 +22,8 @@ flowchart LR
 | API | FastAPI + Uvicorn on Cloud Run | Authentication, authorization, business rules, uploads, rate limiting, migrations |
 | Database | Neon PostgreSQL | All persistent records |
 | Images | Cloudinary | Stores listing photos; browsers load them directly from `res.cloudinary.com` |
-| Secrets | Google Secret Manager | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `SECRET_KEY`, 3× Cloudinary credentials |
-| CI/CD | GitHub Actions | Test, scan, build, deploy API, then deploy SPA |
+| Secrets | Cloud Run environment variables, set by hand | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `SECRET_KEY`, 3× Cloudinary credentials, `EMAIL_API_KEY`. The owner reports these are plain variables, not Secret Manager references (not verified here); Secret Manager is the intended hardening |
+| CI/CD | GitHub Actions for checks; Cloud Build and Cloudflare Pages for deploys | Actions test and scan every push. A push to the deploy branch is built and deployed by Cloud Build (API) and Cloudflare Pages (site), with no approval step |
 
 There is **no reverse proxy** (no Nginx/Caddy) in production; Cloud Run terminates TLS. The local Docker Compose file starts PostgreSQL only.
 
@@ -125,12 +125,12 @@ sequenceDiagram
 
 ## Background work
 
-`app/services/cleanup.py` deletes expired listings (and their Cloudinary images) and expired needs. It runs:
+`app/services/cleanup.py` deletes expired **needs** and old failed emails. It never deletes listings: only their owner or an admin does. It runs:
 
 - as an `asyncio` task started in the FastAPI lifespan – once at startup, then every 24 hours, **inside every API instance**; and
-- on demand via `python -m app.run_cleanup`, intended for an external scheduler (for example a Cloud Run Job or Cloud Scheduler).
+- on demand via `python -m app.run_cleanup`, run by a Cloud Run Job on a Cloud Scheduler trigger (see the steps in Operations). The daily digest has its own entry point, `python -m app.run_digest`.
 
-See [Operations](Operations-and-Troubleshooting.md#expiry-cleanup) for caveats.
+See [Operations](Operations-and-Troubleshooting.md#scheduled-jobs-cloud-run-jobs-and-cloud-scheduler) for the steps and caveats.
 
 ## Environments
 
@@ -140,4 +140,4 @@ See [Operations](Operations-and-Troubleshooting.md#expiry-cleanup) for caveats.
 | Tests | `test` (set by `conftest.py`) | on | temp SQLite file | Lifespan (migrations, cleanup loop) disabled |
 | Production (Cloud Run) | `production` | **off** | Neon | Migration failure aborts startup; HSTS enabled |
 
-The `neon-staging` GitHub environment is the only deployment target defined in this repository. `main` and `ship` branches run CI but do **not** deploy from these workflows (see [CI/CD & Deployment](CI-CD-and-Deployment.md)).
+No GitHub environment gates a deployment today: a push to the deploy branch is deployed by Cloud Build and Cloudflare Pages. `main` and `ship` run CI only (see [CI/CD & Deployment](CI-CD-and-Deployment.md)). The `neon-staging` environment belongs to the unused legacy workflows.

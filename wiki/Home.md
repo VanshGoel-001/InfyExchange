@@ -37,7 +37,7 @@ The app is **deployed and live**: web at <https://infyexchange.pages.dev/> (Clou
 | Media | Cloudinary (listing images only) |
 | Auth | Email + password, Argon2id hashes, HS256 JWT bearer tokens (7-day default lifetime) |
 | Hosting | Cloudflare Pages (SPA), Google Cloud Run (API), Neon (DB) |
-| CI/CD | GitHub Actions; Workload Identity Federation to GCP; image scanned and deployed by digest |
+| CI/CD | GitHub Actions runs the checks; Cloud Build deploys the API and Cloudflare Pages deploys the site on every push to the deploy branch |
 | Size | ~99 tracked files: 6 routers, 6 ORM models, 43 backend tests, 8 security documents |
 
 ## Repository map

@@ -10,7 +10,7 @@
 | Production secrets are absent from frontend assets | Automated/manual | Build inspection; only `VITE_API_BASE_URL` is public |
 | API uses HTTPS and production docs are disabled | Deployment verification | Cloud Run service URL, `/health`, and `/docs` behavior |
 | Cloud Run has bounded scaling and connection pools | Deployment verification | Service configuration and Neon connection limit |
-| GitHub deploys with Workload Identity Federation | Deployment verification | No service-account key; restricted repository/ref binding |
+| (Legacy) GitHub deploys with Workload Identity Federation | Deployment verification | Applies only if the legacy workflows are re-enabled; production is deployed by Cloud Build and Cloudflare Pages |
 | Runtime secrets are read from Secret Manager | Deployment verification | Runtime service account has access only to required secrets |
 | Neon access uses TLS and a least-privilege app role | Deployment verification | Neon configuration and successful application connection |
 | Database backup and restore are tested | Deployment verification | Neon retention/PITR setting and recorded restore test |

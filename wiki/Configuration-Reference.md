@@ -70,7 +70,7 @@ Provider-agnostic: routes queue a background task; `services/email_service.py` p
 | `SENDER_EMAIL` | empty | Must be a sender verified in Brevo. With `brevo` selected, a missing key or sender logs a warning and falls back to the console adapter |
 | `ADMIN_EMAIL` | empty | Receives an alert for every enquiry (reply-to is the enquirer). Empty: a warning is logged and no alert is sent |
 
-Only two emails exist: a welcome email after registration, and the admin alert for a new enquiry. A failed send raises, is logged with a traceback and is stored in `failed_emails` for an admin to retry or discard. **These variables are not yet wired into `.github/workflows/cloud-run-deploy.yml`**, so production stays on the console adapter until they are added.
+Members are emailed for: the welcome (password sign-up only), confirmation, password-reset and delete-account codes, an enquiry received, accepted or declined, a new chat message (the first unread one of a burst), an offer received or accepted, and an optional daily digest (off by default). Every new enquiry also alerts `ADMIN_EMAIL`. Emails between members never contain an email address, a phone number or chat text. A failed send is logged with a traceback and stored in `failed_emails` for an admin to retry or discard; nothing is retried automatically. Set these variables on the Cloud Run service by hand; the deploy never touches them. With `EMAIL_PROVIDER=console` (the default) emails are only printed to the log.
 
 ### Enquiry timing
 
@@ -87,7 +87,7 @@ Only two emails exist: a welcome email after registration, and the admin alert f
 | `REFERRER_POLICY` | `strict-origin-when-cross-origin` |
 | `PERMISSIONS_POLICY` | `camera=(), microphone=(), geolocation=(), payment=()` |
 | `API_CSP` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` |
-| `HSTS_ENABLED` | `false` (Cloud Run deploy sets `true`) |
+| `HSTS_ENABLED` | `false` (set it to `true` on the Cloud Run service) |
 | `HSTS_MAX_AGE` | `15552000` |
 | `HSTS_INCLUDE_SUBDOMAINS` | `false` |
 
@@ -128,7 +128,7 @@ Template: [.env.example](../.env.example). Caution: its comments still mention `
 
 ## GitHub Actions variables and secrets
 
-Configured on the repository or the `neon-staging` environment.
+Used only by the legacy deploy workflows, which nothing calls today (see [CI/CD](CI-CD-and-Deployment.md)). The CI checks need none of them. Configured on the repository or the `neon-staging` environment.
 
 | Name | Type | Used by | Purpose |
 | --- | --- | --- | --- |

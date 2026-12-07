@@ -46,10 +46,10 @@ Needs use `BUY`, `RENT` or `BORROW`, with a free-text `duration`, an optional `b
 ## Listing lifecycle
 
 1. **Create** – validated, duplicate-guarded (60 s), saved as `ACTIVE` with `expires_at = created_at + 30 days`; images uploaded to Cloudinary.
-2. **Visible** – appears in `GET /listings` only while `status == ACTIVE` **and** `expires_at > now`.
+2. **Visible** – appears in `GET /listings` while `status == ACTIVE`. Listings never expire on their own.
 3. **Change status** – an owner no longer sets the status by hand. Closing a deal makes the item **Sold** (sell, giveaway) or **Lent out** (rent, lend); **Mark returned** makes a lent-out item **Available** again. Admins can still set any status through the admin API. Non-`ACTIVE` listings disappear from search but remain retrievable by ID.
 3a. **Edit** – the **price is the only thing an owner can change**, and only on an Available sell or rent item. Everything else is locked so people who already enquired are not misled. People chatting with the owner get an in-app notice of the new price.
-4. **Expire** – after `expires_at`, the listing drops out of search and `GET /listings/{id}` returns `404 Listing has expired` (for `ACTIVE` ones). The cleanup job later deletes the row and its Cloudinary images.
+4. **Review** – nothing removes a listing automatically. One older than `LISTING_EXPIRY_DAYS` shows in the admin "Due for review" filter, and only its owner or an admin deletes it.
 5. **Delete** – owner (API + "My items" page) or admin. Enquiries and their chat messages are removed with it. When the *owner* deletes, everyone with a pending or chatting enquiry, or who is borrowing it, is first told in the app that it was removed. An admin delete and the expiry cleanup send no such notice.
 
 There is no "renew/extend" operation: to keep an item listed beyond 30 days the owner must post it again.

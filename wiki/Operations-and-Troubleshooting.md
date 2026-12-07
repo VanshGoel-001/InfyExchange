@@ -1,6 +1,6 @@
 # Operations & Troubleshooting
 
-Day-two guide for running InfyExchange in production (Cloud Run + Neon + Cloudflare Pages + Cloudinary). The formal runbook is [docs/security/SECURITY_RUNBOOK.md](../docs/security/SECURITY_RUNBOOK.md); this page adds code-level context and recipes. Variables like `$CLOUD_RUN_SERVICE` are the same values configured in GitHub ([Configuration Reference](Configuration-Reference.md#github-actions-variables-and-secrets)).
+Day-two guide for running InfyExchange in production (Cloud Run + Neon + Cloudflare Pages + Cloudinary). The formal runbook is [docs/security/SECURITY_RUNBOOK.md](../docs/security/SECURITY_RUNBOOK.md); this page adds code-level context and recipes. Variables like `$CLOUD_RUN_SERVICE` stand for the service name, project and region shown in the Cloud Run console.
 
 ## Live deployment snapshot
 
@@ -14,7 +14,7 @@ Verified from outside on **2026-11-12** (public requests only; no credentials us
 | `/docs` | 404 – docs disabled, so `ENVIRONMENT=production` is in effect |
 | CORS | `access-control-allow-origin: https://infyexchange.pages.dev` for that origin |
 | API headers | `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, strict API CSP, `X-Request-ID` present |
-| **HSTS** | **Absent** on the API response, although `cloud-run-deploy.yml` sets `HSTS_ENABLED=true`. Inspect the running revision's env vars (`gcloud run services describe "$CLOUD_RUN_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='yaml(spec.template.spec.containers[0].env)'`) and redeploy if needed |
+| **HSTS** | **Absent** on 2026-11-12. The owner has since set `HSTS_ENABLED=true` on the service (not re-checked here). Confirm the `Strict-Transport-Security` header in the browser's Network panel |
 | Data | `GET /api/listings` returned `[]` – no listings posted yet |
 
 ## Health and status
@@ -80,13 +80,33 @@ Admin console → Users → deactivate (writes an `UPDATE_USER` audit entry). Th
 
 Update the Secret Manager version and redeploy. For Neon, rotate the role password, update both the pooled and direct secrets together, then redeploy.
 
-### Expiry cleanup
+### Scheduled jobs (Cloud Run Jobs and Cloud Scheduler)
 
-The API schedules its own cleanup inside each instance: one run at startup, then every 24 h. Because instances are ephemeral and Cloud Run may not give background tasks CPU between requests (inference – depends on the service's CPU-allocation setting, which the deploy command does not change from the default), do not rely on it for strict timing. Recommended: create a Cloud Run Job or Cloud Scheduler trigger that runs `python -m app.run_cleanup` using the same image and secrets, e.g. daily. Running it more than once is safe (it only deletes rows past `expires_at`).
+Two commands do the background work outside the web instances, which may be throttled or scaled to zero:
 
-### Moderation clean-up of images
+- `python -m app.run_cleanup` deletes expired **needs** and old failed emails, expires stale pending enquiries and sends the chat reminders. It never deletes listings. Running it more than once is safe.
+- `python -m app.run_digest` sends the daily new-listings email. It does nothing unless `DIGEST_ENABLED=true`, and it sends at most one email per member per day.
 
-Admin deletions do not remove Cloudinary assets ([Known Limitations](Known-Limitations-and-Gaps.md)). Periodically compare the `infyexchange/listings/<id>` folders in Cloudinary with existing listing IDs and remove orphans.
+Run each as a Cloud Run **Job** that uses the same image and the same environment variables as the service, started by a Cloud Scheduler trigger. The steps (Google's labels may differ slightly):
+
+1. **After each deploy, update the job's image.** A job keeps the image it was created with. In Cloud Run → Jobs → the job → Edit, set the container image to the one the service now runs (Cloud Run → the service → Revisions → the newest revision shows its image). Do this before scheduling anything: an old image can still delete listings that the new code keeps.
+2. **Cleanup job** (`infyexchange-cleanup`): container command `python`, arguments `-m` and `app.run_cleanup`. Add a trigger: the job → Triggers → Add Scheduler trigger, frequency `0 3 * * *`, time zone `Asia/Kolkata`.
+3. **Digest job:** create a second job from the same image with arguments `-m` and `app.run_digest`. Give it the same variables as the service plus `DIGEST_ENABLED=true` (and `FRONTEND_BASE_URL`, which the links need). Keep `DIGEST_MAX_RECIPIENTS` below your Brevo plan's daily sending limit (check the plan). Add a daily Scheduler trigger, for example `0 9 * * *` in `Asia/Kolkata`.
+4. **Check it ran:** Cloud Run → the job → Executions, then read the log line `Cleanup process finished` or `Digest finished`.
+
+Cost: Cloud Run Jobs and Cloud Scheduler are billed per use and the first scheduler jobs are free on most accounts. Confirm on Google's pricing pages (not verified here).
+
+### Uptime check and alerts
+
+`/health` only proves the process is up. In Google Cloud → Monitoring → Uptime checks → Create: protocol HTTPS, the API host, path `/health`, every 5 minutes, and an alert policy that emails you when it fails. Add a log-based alert on `severity>=ERROR` for the service so a crash loop reaches you.
+
+### Reporting a vulnerability
+
+`SECURITY.md` points reporters to GitHub's private vulnerability reporting. Turn it on once: repository Settings → Code security → Private vulnerability reporting → Enable.
+
+### Orphaned images in Cloudinary
+
+Owner and admin deletions remove a listing's images from Cloudinary. If Cloudinary is unreachable at that moment, the failure is logged and the delete still succeeds, so a few orphans are possible. Occasionally compare the `infyexchange/listings/<id>` folders with existing listing IDs and remove leftovers.
 
 ## Capacity and connection budget
 
@@ -105,7 +125,7 @@ Admin deletions do not remove Cloudinary assets ([Known Limitations](Known-Limit
 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| Deploy fails at "Authenticate" or "Build and push" | A GitHub variable is empty or wrong (nothing checks them up front) | Check the repository variables used by `cloud-run-deploy.yml` |
+| A push did not deploy, or the new revision is not Ready | The Cloud Build trigger failed or is disabled, or the revision failed to start (a bad variable, a failed migration) | Cloud Build → History for the commit, then the revision's logs. The legacy GitHub deploy workflows are not involved |
 | Deploy fails at Trivy | Fixable HIGH/CRITICAL vuln in the base image or a dependency | Bump the dependency/base image (Dependabot may already have a PR); rebuild |
 | Pages build fails with `VITE_API_BASE_URL must end with "/api"` | Variable missing `/api` or has a trailing slash | Set `https://<api-host>/api` |
 | SPA loads but every API call fails with CORS | `CORS_ORIGINS` isn't the exact Pages origin (scheme + host, no trailing slash/path) | Fix `CORS_ORIGINS` on the Cloud Run service (saving it starts a new revision) |

@@ -50,3 +50,7 @@ WhatsApp*
 # ---- Transient browser-verification screenshots (repo root only; app images live in src/) ----
 /*.png
 .neon
+
+# ---- Working notes, kept locally and not published ----
+BACKLOG.md
+docs/frontend-audit/

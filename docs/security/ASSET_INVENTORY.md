@@ -9,7 +9,7 @@
 | Database | Neon PostgreSQL | External managed database; TLS connection from Cloud Run; credentials in Secret Manager |
 | Images | Cloudinary | Uploaded through the API using server-side credentials |
 | Email | Brevo (`https://api.brevo.com`) | Optional (`EMAIL_PROVIDER=brevo`). Called over HTTPS by the API only; sends a welcome email and an admin enquiry alert |
-| CI/CD | `.github/workflows/` | GitHub Actions; Google authentication uses Workload Identity Federation |
+| CI/CD | `.github/workflows/` | GitHub Actions runs checks only. Cloud Build (API) and Cloudflare Pages (site) deploy on push; the two deploy workflow files are legacy and unused (their Google authentication uses Workload Identity Federation) |
 | Local database | `backend/docker-compose.yml` | Development only; port 5432 bound to localhost |
 
 ## Secrets
@@ -23,8 +23,8 @@
 | `CLOUDINARY_API_SECRET` | Google Secret Manager | Used by the API only |
 | `EMAIL_API_KEY` | Set by hand on the Cloud Run service | Brevo API key; API only. The deploy workflow neither sets nor removes it |
 | `SENDER_EMAIL`, `ADMIN_EMAIL` | Cloud Run environment (planned) | Addresses, not secrets, but not public either |
-| `CLOUDFLARE_API_TOKEN` | GitHub Actions secret | Scoped to deploy the Pages project |
-| Google WIF configuration | GitHub repository variables and Google IAM | No long-lived service-account key |
+| `CLOUDFLARE_API_TOKEN` | GitHub Actions secret (legacy workflow only) | Scoped to deploy the Pages project; not used while Cloudflare deploys from Git |
+| Google WIF configuration | GitHub repository variables and Google IAM (legacy workflow only) | No long-lived service-account key |
 
 `VITE_API_BASE_URL` is public configuration, not a secret. It is embedded in the frontend build and must point to the Cloud Run API URL ending in `/api`.
 

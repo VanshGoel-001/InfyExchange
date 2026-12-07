@@ -6,11 +6,11 @@ This runbook covers the production deployment on Cloudflare Pages, Google Cloud 
 
 ### Google Cloud
 
-Enable Cloud Run, Artifact Registry, Secret Manager, IAM Credentials, and Security Token Service APIs. Create a Docker Artifact Registry repository before deployment. Configure Workload Identity Federation for this repository and only the `deploy/neon-cloudrun-cloudflare-pages` branch; do not create a long-lived service-account key for GitHub Actions.
+Enable Cloud Run, Artifact Registry, Secret Manager, IAM Credentials, and Security Token Service APIs. Create a Docker Artifact Registry repository before deployment. Workload Identity Federation is needed only for the legacy GitHub deploy workflows (production deploys through Cloud Build). If you bring them back, configure it for this repository and only the `deploy/neon-cloudrun-cloudflare-pages` branch; do not create a long-lived service-account key for GitHub Actions.
 
-Set the repository or `neon-staging` environment variables for the CI deployment workflow as listed in the [Configuration Reference](../../wiki/Configuration-Reference.md#github-actions-variables-and-secrets).
+Only for the legacy deployment workflows: set the repository or `neon-staging` environment variables as listed in the [Configuration Reference](../../wiki/Configuration-Reference.md#github-actions-variables-and-secrets).
 
-Restrict the WIF provider condition to the exact GitHub repository and deployment branch. Grant the deployer only Artifact Registry Writer, Cloud Run deployment, and runtime service-account impersonation permissions. Grant the runtime account Secret Manager access only to the six required secrets. Set the GitHub `neon-staging` environment to require reviewer approval and allow deployments only from the dedicated branch.
+For the legacy workflows, restrict the WIF provider condition to the exact GitHub repository and deployment branch. Grant the deployer only Artifact Registry Writer, Cloud Run deployment, and runtime service-account impersonation permissions. Grant the runtime account Secret Manager access only to the six required secrets. Set the GitHub `neon-staging` environment to require reviewer approval and allow deployments only from the dedicated branch.
 
 Create the Artifact Registry repository once:
 

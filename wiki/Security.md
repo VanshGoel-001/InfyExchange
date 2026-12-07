@@ -95,8 +95,8 @@ See [API Reference](API-Reference.md#rate-limits). In-memory, per process, bound
 | --- | --- | --- |
 | `SECRET_KEY`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `CLOUDINARY_*` | Set by hand on the Cloud Run service. The owner reports plain environment variables (not verified here); the deploy workflow does not set or change them. Moving them to Secret Manager references is the intended hardening | Never built into the image or the SPA. As plain variables they are readable by anyone with view access to the Cloud Run service |
 | `EMAIL_API_KEY` (Brevo), `SENDER_EMAIL`, `ADMIN_EMAIL` | Set by hand on the Cloud Run service; the deploy workflow leaves them alone | Server-side only. Until set, `EMAIL_PROVIDER` stays `console` and emails are printed to the log |
-| `CLOUDFLARE_API_TOKEN` | GitHub Actions secret | Scoped to Pages deploy |
-| GCP access from GitHub | Workload Identity Federation (OIDC) | No long-lived service-account key |
+| `CLOUDFLARE_API_TOKEN` | GitHub Actions secret (legacy workflow only) | Scoped to Pages deploy. Not used while Cloudflare deploys from Git |
+| GCP access from GitHub | Workload Identity Federation (OIDC), legacy workflow only | No long-lived service-account key. Production deploys through Cloud Build instead |
 | `VITE_API_BASE_URL` | GitHub variable / Pages setting | **Public** by nature (embedded in the bundle) |
 
 `.gitignore` excludes `.env` and `.env.*` except `.env.example`; `backend/.dockerignore` and `.gcloudignore` also exclude them. CI runs Gitleaks over the full Git history.
@@ -122,7 +122,7 @@ Pinned actions, Dependabot, `npm audit`/`pip-audit`, Bandit, CodeQL, Gitleaks, T
 | Malicious uploads | Type + magic-byte + size checks, Cloudinary hosting | No malware scan; image content not moderated |
 | Data loss | Neon backups/PITR (plan-dependent) | Retention and restore tests must be set up and recorded |
 | Supply-chain compromise | Pinned actions, scans, SBOM, digest deploys | Dependency freshness depends on Dependabot triage |
-| Cloud misconfiguration | WIF, split deploy/runtime service accounts | IAM bindings, Cloud Run ingress, environment protection must be verified by an admin |
+| Cloud misconfiguration | Split deploy/runtime service accounts (WIF belongs to the unused legacy workflow) | IAM bindings and Cloud Run ingress must be verified by an admin. Cloud Build and Pages deploy a push with no approval step, so protect the deploy branch on GitHub |
 | Weak detection | Request IDs, security log events, audit table | Dashboards and alerts not defined |
 
 See [Known Limitations & Gaps](Known-Limitations-and-Gaps.md) for code-level issues found while writing this wiki (for example, admin-deleted listings leaving images in Cloudinary).
