@@ -1,5 +1,5 @@
 import { Component } from 'react';
-import { Header } from './Layout';
+import logoSvg from '../assets/InfyExchange-logo-v2.svg';
 
 export class ErrorBoundary extends Component {
   constructor(props) {
@@ -24,7 +24,17 @@ export class ErrorBoundary extends Component {
     if (this.state.hasError) {
       return (
         <>
-          <Header />
+          {/* Plain markup on purpose: this screen sits outside the router and the login state, which the real Header needs. */}
+          <header>
+            <a className="logo" href="/">
+              <img src={logoSvg} alt="InfyExchange" style={{ width: '48px', height: '48px', objectFit: 'contain' }} />
+              <span>
+                <b>
+                  <em>Infy</em>Exchange
+                </b>
+              </span>
+            </a>
+          </header>
           <main className="wide" style={{ textAlign: 'center', padding: '60px 20px' }}>
             <div className="panel" style={{ maxWidth: '600px', margin: '0 auto', padding: '30px' }}>
               <h2>Something went wrong</h2>

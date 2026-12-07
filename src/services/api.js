@@ -26,7 +26,10 @@ export class ApiError extends Error {
   }
 }
 
-const NETWORK_MESSAGE = 'Could not reach InfyExchange. Check your internet connection and try again.';
+// Endpoints where a 401 is an answer to what was typed.
+const CREDENTIAL_PATHS = ['/auth/login', '/auth/google'];
+
+const NETWORK_MESSAGE ='Could not reach InfyExchange. Check your internet connection and try again.';
 const SERVER_MESSAGE = 'Something went wrong on our side. Please try again in a moment.';
 const TIMEOUT_MESSAGE = 'InfyExchange took too long to answer. Check your connection and try again.';
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -116,8 +119,10 @@ export async function request(path, { token, body, headers, ...options } = {}) {
       });
 
       if (!response.ok) {
+        // A 401 from log in or Google sign-in means the credentials were wrong, not that a session ended.
+        const wrongCredentials = response.status === 401 && CREDENTIAL_PATHS.includes(path);
         // Automatically evict expired or revoked tokens on 401
-        if (response.status === 401) {
+        if (response.status === 401 && !wrongCredentials) {
           localStorage.removeItem('infy_token');
           // Dispatch a custom event so React contexts can handle auto-logout gracefully
           window.dispatchEvent(new CustomEvent('auth:expired'));
@@ -126,7 +131,8 @@ export async function request(path, { token, body, headers, ...options } = {}) {
         const data = await response.json().catch(() => ({}));
         const { message, fields } = parseError(data, response.status);
         const ref = response.headers.get('X-Request-ID') || data?.ref || null;
-        const failure = new ApiError(message, response.status, data, fields, { ref });
+        // "invalid" shows the server's own wording ("Invalid email or password") on the form.
+        const failure = new ApiError(message, response.status, data, fields, { ref, kind: wrongCredentials ? 'invalid' : undefined });
         // A server fault is worth one more try for a read; everything else is final.
         if (failure.kind === 'server' && attempt < maxRetries) {
           await sleep(600 * 2 ** attempt);

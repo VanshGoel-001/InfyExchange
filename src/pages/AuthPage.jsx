@@ -12,6 +12,9 @@ import { SESSION_MESSAGE } from '../utils/messages';
 import { safeNext } from '../utils/redirect';
 import { LIMITS, todayISO, validateLogin, validateRegister } from '../utils/validate';
 
+// Shown after sign-up. The owner is emailed (and gets a bell notice) for every enquiry.
+const ENQUIRY_NOTICE = "We'll email you whenever someone enquires about your listings. If you don't see it in your inbox, check your spam folder.";
+
 const REGISTER_FIELDS = ['name', 'email', 'password', 'confirm', 'role', 'joining_date'];
 
 export default function AuthPage({ register = false }) {
@@ -52,17 +55,16 @@ export default function AuthPage({ register = false }) {
       });
     }
     await login({ email, password: values.password });
-    // Only what is true: the account exists and they are logged in. Posting needs a confirmed address.
-    navigate(next, register ? { state: { toast: { title: 'Account created', message: "You're logged in. Before your first post or enquiry we'll ask you to confirm your email with a code." } } } : undefined);
+    // Enquiry emails are the ones people must not miss, and they can land in spam.
+    navigate(next, register ? { state: { toast: { title: 'Account created', message: ENQUIRY_NOTICE } } } : undefined);
   });
 
   const continueWithGoogle = async (credential) => {
     setGoogleBusy(true);
     form.setFormError('');
     try {
-      const profile = await loginWithGoogle(credential);
-      const first = profile.name.split(' ')[0];
-      navigate(next, { state: { toast: { title: `Welcome, ${first}`, message: "You're signed in with Google." } } });
+      await loginWithGoogle(credential);
+      navigate(next);
     } catch (err) {
       form.setFormError(failureCopy(toFailure(err), 'generic').text);
     } finally {
