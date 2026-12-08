@@ -1,13 +1,13 @@
 import {BrowserRouter,Routes,Route,Navigate,useParams} from 'react-router-dom';
-import HomePage from '../pages/HomePage'; import AuthPage from '../pages/AuthPage'; import NeedsPage from '../pages/NeedsPage'; import PostingPage from '../pages/PostingPage'; import {DetailPage} from '../pages/MarketplacePages'; import ListingsPage from '../pages/browse/ListingsPage'; import SettingsPage from '../pages/me/SettingsPage'; import MyPostsPage from '../pages/me/MyPostsPage';
-import AdminPage from '../pages/AdminPage';
+import HomePage from '../pages/HomePage'; import AuthPage from '../pages/AuthPage'; import NeedsPage from '../pages/NeedsPage'; const PostingPage = lazy(()=>import('../pages/PostingPage')); import {DetailPage} from '../pages/MarketplacePages'; import ListingsPage from '../pages/browse/ListingsPage'; const SettingsPage = lazy(()=>import('../pages/me/SettingsPage')); const MyPostsPage = lazy(()=>import('../pages/me/MyPostsPage'));
+const AdminPage = lazy(()=>import('../pages/AdminPage'));
 import {NoAccess} from '../components/Guards'; import {currentPath} from '../utils/redirect';
-import InboxPage from '../pages/inbox/InboxPage';
+const InboxPage = lazy(()=>import('../pages/inbox/InboxPage'));
 import {ForgotPasswordPage,UnsubscribePage} from '../pages/AccessPages';
-import AppShell from '../components/shell/AppShell'; import NightPage from '../pages/night/NightPage';
+import AppShell from '../components/shell/AppShell'; const NightPage = lazy(()=>import('../pages/night/NightPage'));
 import NotFoundPage from '../pages/NotFoundPage';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import {AuthProvider} from '../context/AuthContext'; import {useEffect} from 'react'; import {loadCategories} from '../utils/categories';
+import {AuthProvider} from '../context/AuthContext'; import {lazy,useEffect} from 'react'; import {loadCategories} from '../utils/categories';
 import {useAuth} from '../context/AuthContext';
 // Old addresses are linked from emails and bookmarks: they keep working.
 function ChatRedirect(){const {id}=useParams();return <Navigate to={`/inbox/${id}`} replace/>}

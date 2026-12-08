@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { OfflineBanner, RouteWatcher } from '../Guards';
@@ -39,7 +40,9 @@ export default function AppShell() {
       <Toast />
       <div id="content" tabIndex={-1} className="ix-content">
         <ErrorBoundary key={boundary} inShell>
-          <Outlet />
+          <Suspense fallback={<p className="page-status">Loading…</p>}>
+            <Outlet />
+          </Suspense>
         </ErrorBoundary>
       </div>
       {!own && <Footer />}

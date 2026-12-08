@@ -52,32 +52,3 @@ export class ErrorBoundary extends Component {
     );
   }
 }
-
-export function SkeletonCard() {
-  return (
-    <div
-      className="product"
-      style={{
-        border: '1px solid #edf0f4',
-        borderRadius: '9px',
-        overflow: 'hidden',
-        background: '#fff',
-        opacity: 0.7,
-      }}
-    >
-      <div
-        style={{
-          height: '155px',
-          background: 'linear-gradient(90deg, #f0f2f5 25%, #e6e8eb 50%, #f0f2f5 75%)',
-          backgroundSize: '200% 100%',
-          animation: 'skeleton-pulse 1.5s infinite',
-        }}
-      />
-      <div style={{ padding: '12px', display: 'grid', gap: '8px' }}>
-        <div style={{ height: '18px', width: '70%', background: '#e6e8eb', borderRadius: '4px' }} />
-        <div style={{ height: '14px', width: '40%', background: '#edf0f4', borderRadius: '4px' }} />
-        <div style={{ height: '16px', width: '50%', background: '#e6e8eb', borderRadius: '4px' }} />
-      </div>
-    </div>
-  );
-}

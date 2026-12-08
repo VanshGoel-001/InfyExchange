@@ -93,3 +93,6 @@
   .po-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sticky); margin: 0; padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom)); background: var(--surface-card); }
   .po-actions .cm-btn-primary { flex: 1; }
 }
+
+/* The picker sits inside a form field; keep room for its magnifier. */
+.ix-app .picker .picker-search input { padding-left: 38px !important; }
