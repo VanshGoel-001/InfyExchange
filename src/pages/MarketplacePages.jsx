@@ -57,8 +57,8 @@ function InterestPanel({ item, enquiry }) {
     return (
       <div className="ld-state">
         <h2>This is your listing</h2>
-        <p>Enquiries from other trainees appear under “Enquiries”.</p>
-        <Button to="/activity" fullWidth>See enquiries</Button>
+        <p>Enquiries from other trainees appear in your Inbox.</p>
+        <Button to="/inbox" fullWidth>Open Inbox</Button>
       </div>
     );
   }
@@ -97,8 +97,8 @@ function InterestPanel({ item, enquiry }) {
     return (
       <div className="ld-state" role="status">
         <h2>Enquiry sent</h2>
-        <p>{firstName(item)} will see it under “Enquiries”. If they accept, you can chat and see their contact details there.</p>
-        <Button variant="secondary" to="/activity" fullWidth>See my enquiries</Button>
+        <p>{firstName(item)} will see it in your Inbox. If they accept, you can chat and see their contact details there.</p>
+        <Button variant="secondary" to="/inbox" fullWidth>Open Inbox</Button>
       </div>
     );
   }

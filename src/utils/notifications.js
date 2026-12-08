@@ -89,8 +89,8 @@ export function describeNotification(item) {
 
   // The related page: the chat, the enquiries page, or the listing itself.
   let to = '/listings';
-  if (CHAT_KINDS.has(item.kind) && item.interest_id) to = `/chats/${item.interest_id}`;
-  else if (ENQUIRY_KINDS.has(item.kind)) to = '/activity';
+  if (CHAT_KINDS.has(item.kind) && item.interest_id) to = `/inbox/${item.interest_id}`;
+  else if (ENQUIRY_KINDS.has(item.kind)) to = '/inbox';
   else if (item.kind === 'need_removed_by_admin') to = '/needs';
   else if (item.listing_id) to = `/listings/${item.listing_id}`;
 

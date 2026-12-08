@@ -13,6 +13,9 @@ export const pageKind = (pathname) => {
   if (/^\/listings\/\d+$/.test(pathname)) return 'listing';
   if (pathname === '/needs') return 'requests';
   if (pathname === '/night') return 'night';
+  if (pathname === '/listings/new' || pathname === '/needs/new') return 'post';
+  if (pathname === '/inbox') return 'inbox';
+  if (pathname.startsWith('/inbox/')) return 'chat';
   if (['/login', '/register', '/forgot-password', '/unsubscribe'].includes(pathname)) return 'auth';
   return 'other';
 };
@@ -22,8 +25,10 @@ export const pageKind = (pathname) => {
 export default function AppShell() {
   const { pathname } = useLocation();
   const kind = pageKind(pathname);
-  // Night Cravings and the sign-in screens are full pages without the usual bar and footer.
-  const own = kind === 'night' || kind === 'auth';
+  // Moving between conversations must not remount the inbox.
+  const boundary = pathname.startsWith('/inbox') ? '/inbox' : pathname;
+  // Night Cravings, posting and the sign-in screens are full pages without the usual bar and footer.
+  const own = kind === 'night' || kind === 'auth' || kind === 'post';
   return (
     <div className="ix-app" data-page={kind}>
       <a className="ix-skip" href="#content">Skip to content</a>
@@ -32,7 +37,7 @@ export default function AppShell() {
       {!own && <TopBar />}
       <Toast />
       <div id="content" tabIndex={-1} className="ix-content">
-        <ErrorBoundary key={pathname} inShell>
+        <ErrorBoundary key={boundary} inShell>
           <Outlet />
         </ErrorBoundary>
       </div>

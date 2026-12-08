@@ -8,11 +8,13 @@ import HeaderSearch from './HeaderSearch';
 import Logo from './Logo';
 import NightSwitch from './NightSwitch';
 import PostMenu from './PostMenu';
+import { useUnread } from '../../utils/unread';
 
 // One persistent bar, mounted once by AppShell, so the bell never remounts between pages.
 // Desktop: full bar. Tablet: search behind an icon. Phone: logo, search, Night and bell; the tab bar does the rest.
 export default function TopBar() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const unread = useUnread(token);
   const { pathname } = useLocation();
   const link = ({ isActive }) => `ix-navlink${isActive ? ' is-active' : ''}`;
   return (
@@ -22,7 +24,7 @@ export default function TopBar() {
         <nav className="ix-nav" aria-label="Main">
           <NavLink to="/listings" className={link}>Browse</NavLink>
           <NavLink to="/needs" className={link}>Requests</NavLink>
-          <NavLink to="/activity" className={link}>Inbox</NavLink>
+          <NavLink to="/inbox" className={link}>Inbox{unread > 0 && <span className="ix-badge" aria-label={`${unread} unread messages`}>{unread}</span>}</NavLink>
         </nav>
         <div className="ix-grow" />
         {/* As on the artboards, only Browse has a search field in the bar. */}

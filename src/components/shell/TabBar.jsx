@@ -4,10 +4,12 @@ import { useAuth } from '../../context/AuthContext';
 import { usePopover } from '../../hooks/usePopover';
 import { Icon } from '../ui/index.js';
 import { PostLinks } from './PostMenu';
+import { useUnread } from '../../utils/unread';
 
 // Phones only (hidden from 640px up): Home, Browse, a raised Post button, Inbox and You.
 export default function TabBar() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const unread = useUnread(token);
   const { pathname } = useLocation();
   const { open, setOpen, close, box, trigger } = usePopover();
 
@@ -31,7 +33,7 @@ export default function TabBar() {
         <button ref={trigger} type="button" className="ix-tab ix-tab-post" aria-expanded={open} aria-haspopup="true" aria-label="Post" onClick={() => setOpen((v) => !v)}>
           <span className="ix-tab-plus"><Icon name="plus" size={24} /></span>
         </button>
-        {tab('/activity', 'inbox', 'Inbox')}
+        {tab('/inbox', 'inbox', unread > 0 ? `Inbox (${unread})` : 'Inbox')}
         {user ? tab('/profile', 'user', 'You') : tab('/login', 'user', 'You')}
       </nav>
     </div>

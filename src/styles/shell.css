@@ -76,7 +76,7 @@
 .ix-crash .cm-banner { max-width: none; width: 100%; box-sizing: border-box; }
 .ix-crash-detail { max-width: 100%; overflow-x: auto; background: var(--surface-sunken); color: var(--danger-text); padding: var(--space-3); border-radius: var(--radius-sm); font-size: 12px; }
 
-.ix-app[data-page="night"], .ix-app[data-page="auth"] { padding-bottom: 0; }
+.ix-app[data-page="night"], .ix-app[data-page="auth"], .ix-app[data-page="post"] { padding-bottom: 0; }
 
 /* ---- Tab bar (phones) ---- */
 .ix-tabbar-wrap { display: none; }

@@ -11,5 +11,7 @@ import './styles/pages.css';
 import './styles/night.css';
 import './styles/forms.css';
 import './styles/auth.css';
+import './styles/inbox.css';
+import './styles/posting.css';
 
 createRoot(document.getElementById('root')).render(<App/>);

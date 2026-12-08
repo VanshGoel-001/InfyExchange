@@ -82,7 +82,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * with backoff for GET requests only (never for writes). Failures throw ApiError with a `kind`; most
  * callers use `safe()` below, which never throws.
  */
-export async function request(path, { token, body, headers, withTotal, ...options } = {}) {
+export async function request(path, { token, body, headers, withTotal, keep, ...options } = {}) {
   const effectiveToken = token || localStorage.getItem('infy_token');
   const isRead = !options.method || options.method === 'GET';
   const maxRetries = isRead ? 1 : 0;
@@ -105,8 +105,8 @@ export async function request(path, { token, body, headers, withTotal, ...option
     const onCallerAbort = () => controller.abort();
     if (options.signal?.aborted) controller.abort();
     options.signal?.addEventListener('abort', onCallerAbort, { once: true });
-    // Reads also stop when the page changes.
-    const readSignal = isRead ? pageReads.signal : null;
+    // Reads also stop when the page changes, except the ones that belong to the whole app (`keep`).
+    const readSignal = isRead && !keep ? pageReads.signal : null;
     if (readSignal?.aborted) controller.abort();
     readSignal?.addEventListener('abort', onCallerAbort, { once: true });
 
@@ -212,7 +212,8 @@ export const api = {
   register: (data) => request('/auth/register', { method: 'POST', body: data }),
   login: (data) => request('/auth/login', { method: 'POST', body: data }),
   googleLogin: (credential) => request('/auth/google', { method: 'POST', body: { credential } }),
-  me: (token) => request('/auth/me', { token }),
+  // `keep`: a redirect while the app is starting (an old link from an email) must not cancel the session check.
+  me: (token) => request('/auth/me', { token, keep: true }),
 
   // Profile
   completeProfile: (body, token) => request('/users/me/complete-profile', { method: 'POST', body, token }),
