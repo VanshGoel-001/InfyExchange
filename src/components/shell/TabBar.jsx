@@ -34,7 +34,7 @@ export default function TabBar() {
           <span className="ix-tab-plus"><Icon name="plus" size={24} /></span>
         </button>
         {tab('/inbox', 'inbox', unread > 0 ? `Inbox (${unread})` : 'Inbox')}
-        {user ? tab('/profile', 'user', 'You') : tab('/login', 'user', 'You')}
+        {user ? tab('/me', 'user', 'You') : tab('/login', 'user', 'You')}
       </nav>
     </div>
   );

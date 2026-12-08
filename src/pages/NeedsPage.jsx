@@ -69,7 +69,7 @@ export default function NeedsPage() {
   const clear = () => choose(emptyFilters);
 
   // The old "only mine" view of this page lives on My requests.
-  if (params.get('scope') === 'mine') return <Navigate to="/my-needs" replace />;
+  if (params.get('scope') === 'mine') return <Navigate to="/me/requests" replace />;
 
   const filtered = Object.values(filters).some(Boolean);
   const forNeeds = (child) => child.applies_to !== 'LISTING';

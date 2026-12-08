@@ -34,9 +34,9 @@ export default function AccountMenu() {
       {open && (
         <div className="ix-menu" role="group" aria-label="Account">
           <div className="ix-menu-head"><b>{user.name}</b></div>
-          <Link to="/profile" onClick={close}><Icon name="user" />Profile</Link>
-          <Link to="/my-listings" onClick={close}><Icon name="list" />My listings</Link>
-          <Link to="/my-needs" onClick={close}><Icon name="megaphone" />My requests</Link>
+          <Link to="/me" onClick={close}><Icon name="user" />Profile</Link>
+          <Link to="/me/listings" onClick={close}><Icon name="list" />My listings</Link>
+          <Link to="/me/requests" onClick={close}><Icon name="megaphone" />My requests</Link>
           <Link to="/inbox" onClick={close}><Icon name="inbox" />Inbox</Link>
           {user.is_admin && <Link to="/admin" onClick={close}><Icon name="admin" />Admin</Link>}
           <button type="button" onClick={leave}><Icon name="logout" />Log out</button>

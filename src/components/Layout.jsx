@@ -9,10 +9,10 @@ export function Sidebar() {
     nav = useNavigate();
   const navLinks = [
     [I.Home, "Home", "/"],
-    [I.UserRound, "My profile", "/profile"],
-    [I.ClipboardList, "My listings", "/my-listings"],
-    [I.Megaphone, "My needs", "/my-needs"],
-    [I.MessageSquare, "Enquiries", "/activity"],
+    [I.UserRound, "My profile", "/me"],
+    [I.ClipboardList, "My listings", "/me/listings"],
+    [I.Megaphone, "My needs", "/me/requests"],
+    [I.MessageSquare, "Enquiries", "/inbox"],
   ];
   if (user?.is_admin) navLinks.push([I.ShieldCheck, "Admin", "/admin"]);
   return (

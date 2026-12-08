@@ -164,8 +164,23 @@ export function PasswordCard() {
   );
 }
 
-/** Whether the address is confirmed, and the daily new-listings email. */
+/** Whether the address is confirmed. */
 export function EmailCard() {
+  const { user } = useAuth();
+  return (
+    <div className="panel settings-card">
+      <h2>Email</h2>
+      {user.email_verified !== false ? (
+        <p className="form-lead">{user.email} is confirmed.</p>
+      ) : (
+        <VerifyEmail reason="You need a confirmed email address to post or send enquiries." />
+      )}
+    </div>
+  );
+}
+
+/** The daily new-listings email. */
+export function DigestCard() {
   const { token, user, setUser } = useAuth();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -185,12 +200,8 @@ export function EmailCard() {
 
   return (
     <div className="panel settings-card">
-      <h2>Email</h2>
-      {user.email_verified !== false ? (
-        <p className="form-lead">{user.email} is confirmed.</p>
-      ) : (
-        <VerifyEmail reason="You need a confirmed email address to post or send enquiries." />
-      )}
+      <h2>Daily email</h2>
+      <p className="form-lead">You are always emailed about enquiries on your own listings. This one is extra.</p>
       <label className="check-row">
         <input type="checkbox" checked={user.digest_opt_in} onChange={toggleDigest} disabled={busy} />
         <span>

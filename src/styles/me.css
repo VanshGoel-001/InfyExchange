@@ -1,0 +1,82 @@
+/* You: settings and your posts (artboards 17 to 19). */
+.me { max-width: var(--content-max); margin: 0 auto; box-sizing: border-box; width: 100%; padding: var(--space-8) var(--space-6) var(--space-16); display: grid; grid-template-columns: 312px minmax(0, 1fr); gap: var(--space-8); align-items: start; }
+.me-side { display: flex; flex-direction: column; gap: var(--space-4); }
+.me-id, .me-tile, .me-nav, .ix-app .me-card, .ix-app .me .settings-card { background: var(--surface-card); border: 1px solid var(--line-subtle); border-radius: var(--radius-lg); }
+.me-id { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); }
+.me-id .ix-avatar { width: 96px; height: 96px; font-size: 28px; }
+.me-id h2 { margin: 0; font: 600 24px/30px var(--font-display); overflow-wrap: anywhere; }
+.me-id p { margin: 0; color: var(--text-secondary); font: 400 14px/20px var(--font-sans); }
+.me-verified { display: inline-flex; align-items: center; gap: var(--space-1); order: -0; padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: var(--success-bg); color: var(--success-fg); font: 500 13px/18px var(--font-sans); }
+.me-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.me-tile { padding: var(--space-4); text-decoration: none; color: var(--text-primary); display: flex; flex-direction: column; gap: 2px; }
+.me-tile:hover { color: var(--text-primary); box-shadow: var(--shadow-sm); }
+.me-tile b { font: 700 24px/28px var(--font-sans); }
+.me-tile span { font: 400 14px/20px var(--font-sans); color: var(--text-secondary); }
+.me-tile em { font: 600 12px/16px var(--font-sans); font-style: normal; color: var(--warning-fg); }
+.me-nav { display: flex; flex-direction: column; margin: 0; height: auto; gap: 2px; padding: var(--space-3); }
+.me-nav a, .me-nav button { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-min); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-secondary); text-decoration: none; font: 600 15px/20px var(--font-sans); text-align: left; cursor: pointer; }
+.me-nav a:hover, .me-nav button:hover { background: var(--surface-sunken); }
+.me-nav a[aria-current="page"] { background: var(--brand-subtle); color: var(--text-brand); }
+.me-nav a.is-danger { color: var(--danger-text); }
+.me-chev, .me-phone-only, .me-night, .me-back { display: none; }
+.me-nav button { border-top: 1px solid var(--line-subtle); border-radius: 0; margin-top: var(--space-2); }
+.me-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.me-main h1 { margin: 0; font: 600 32px/40px var(--font-display); }
+.ix-app .me-card, .ix-app .me .settings-card { padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); margin: 0 0 var(--space-4); box-shadow: none; }
+.ix-app .me-card h2, .ix-app .me .settings-card h2 { margin: 0; font: 700 17px/24px var(--font-sans); color: var(--text-primary); }
+.me-card p, .ix-app .me .form-lead { margin: 0; color: var(--text-secondary); font: 400 14px/20px var(--font-sans); }
+.me-card .date, .me-card input[type="date"] { max-width: 280px; }
+.me-card small { color: var(--text-secondary); }
+.me-card > p { overflow-wrap: anywhere; }
+.ix-app .me form { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; }
+.ix-app .me .button-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.ix-app .me .photo-control { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+.ix-app .me .large-avatar { width: 72px; height: 72px; border-radius: var(--radius-pill); object-fit: cover; background: var(--brand-subtle); color: var(--text-brand); display: inline-flex; align-items: center; justify-content: center; font: 700 22px/1 var(--font-sans); margin: 0; }
+.ix-app .me .check-row { display: flex; gap: var(--space-3); align-items: flex-start; font: 600 15px/22px var(--font-sans); }
+.ix-app .me .check-row input { width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; accent-color: var(--brand); flex: none; }
+.ix-app .me .check-row small { display: block; font: 400 13px/18px var(--font-sans); color: var(--text-secondary); }
+.ix-app .me .delete-account { border-top: 1px solid var(--line-subtle); padding-top: var(--space-4); }
+
+.me-posts { max-width: var(--content-max); margin: 0 auto; width: 100%; box-sizing: border-box; padding: var(--space-5) var(--space-6) var(--space-16); }
+.me-up { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min); color: var(--text-brand); text-decoration: none; font: 600 14px/20px var(--font-sans); }
+.me-posts h1 { margin: 0; font: 600 34px/40px var(--font-display); }
+.me-switch { display: inline-flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--surface-sunken); border: 1px solid var(--line-subtle); }
+.me-switch button { min-height: var(--target-min); padding: 0 var(--space-5); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); font: 600 14px/20px var(--font-sans); cursor: pointer; }
+.me-switch button[aria-pressed="true"] { background: var(--surface-card); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+.me-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-5); }
+.me-post { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.me-post .cm-card { width: 100%; }
+.me-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.me-actions button, .me-actions a { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-min); padding: 0 var(--space-4); border: 1px solid var(--line-control); border-radius: var(--radius-md); background: var(--surface-card); color: var(--text-primary); font: 600 13px/18px var(--font-sans); text-decoration: none; cursor: pointer; }
+.me-actions .is-danger { color: var(--danger-text); }
+.me-muted { color: var(--text-secondary); }
+.me-reasons { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.me-reasons legend { padding: 0; font: 700 14px/20px var(--font-sans); margin-bottom: var(--space-2); }
+.me-reasons label { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-min); cursor: pointer; }
+.me-reasons input { width: 20px; height: 20px; accent-color: var(--brand); }
+
+@media (max-width: 899px) {
+  .me { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639px) {
+  /* The "You" tab: a hub, and each setting on its own screen. */
+  .me { padding: var(--space-4) var(--space-4) var(--space-8); gap: 0; }
+  .me.has-section .me-side, .me:not(.has-section) .me-main { display: none; }
+  .me-id { flex-direction: row; flex-wrap: wrap; text-align: left; border: 0; background: transparent; padding: 0; gap: var(--space-4); }
+  .me-id > div { flex: 1; min-width: 0; }
+  .me-id .ix-avatar { width: 72px; height: 72px; font-size: 22px; }
+  .me-verified { width: 100%; box-sizing: border-box; }
+  .me-phone, .me-desk { display: none; }
+  .me-phone-only { display: inline; }
+  .me-nav { padding: 0; overflow: hidden; gap: 0; }
+  .me-nav a, .me-nav button { min-height: 56px; padding: 0 var(--space-4); border-radius: 0; border-bottom: 1px solid var(--line-subtle); color: var(--text-primary); }
+  .me-nav a[aria-current="page"] { background: transparent; color: var(--text-primary); }
+  .me-nav a > span { flex: 1; }
+  .me-chev, .me-night, .me-back { display: inline-flex; }
+  .me-nav a.is-danger { color: var(--text-primary); }
+  .me-nav button { color: var(--danger-text); margin: 0; border: 0; }
+  .me-back { align-items: center; gap: var(--space-1); min-height: var(--target-min); color: var(--text-brand); text-decoration: none; font-weight: 600; }
+  .me-main h1 { font-size: 24px; line-height: 30px; }
+  .ix-app .me-card, .ix-app .me .settings-card { padding: var(--space-4); }
+  .me-posts { padding: var(--space-3) var(--space-4) var(--space-8); }
+}

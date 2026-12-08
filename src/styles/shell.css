@@ -80,7 +80,6 @@
 
 /* ---- Tab bar (phones) ---- */
 .ix-tabbar-wrap { display: none; }
-.ix-account { display: none; }
 
 /* Under 1024px: search folds into an icon and opens as a row under the bar. */
 @media (max-width: 1023px) {
@@ -99,9 +98,6 @@
   .ix-auth .cm-btn-primary { display: none; }
   .ix-switch { padding: 0 var(--space-2); }
   .ix-app { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
-  .ix-account { display: flex; flex-direction: column; margin-bottom: var(--space-4); background: var(--surface-card); border: 1px solid var(--line-subtle); border-radius: var(--radius-lg); overflow: hidden; }
-  .ix-account a, .ix-account button { display: flex; align-items: center; gap: var(--space-3); min-height: 52px; padding: 0 var(--space-4); border: 0; border-bottom: 1px solid var(--line-subtle); background: transparent; color: var(--text-primary); font: 600 15px/20px var(--font-sans); text-decoration: none; text-align: left; cursor: pointer; }
-  .ix-account > :last-child { border-bottom: 0; }
   /* Phone artboards: Home shows the mark alone; Browse brings its own search bar; a listing is full screen. */
   .ix-app[data-page="home"] .ix-logo span { display: none; }
   .ix-app[data-page="home"] .ix-logo { min-width: var(--target-min); }

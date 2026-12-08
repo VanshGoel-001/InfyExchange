@@ -97,7 +97,7 @@ export default function ListingsPage() {
   };
 
   // The old "only mine" view of this page now lives on My listings.
-  if (params.get('scope') === 'mine') return <Navigate to="/my-listings" replace />;
+  if (params.get('scope') === 'mine') return <Navigate to="/me/listings" replace />;
 
   const searched = params.get('search') || '';
   const sort = sortParam || (searched ? 'relevance' : 'newest');
