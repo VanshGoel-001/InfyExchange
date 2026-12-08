@@ -64,7 +64,7 @@ export default function NotificationBell() {
   // Work out where the panel goes: 8px under the header, its right edge on the bell's, caret on the bell's middle.
   const measure = useCallback(() => {
     const bell = trigger.current?.getBoundingClientRect();
-    const header = document.querySelector('header')?.getBoundingClientRect();
+    const header = document.querySelector('.ix-top')?.getBoundingClientRect();
     if (!bell || !header) return;
     const width = Math.min(PANEL_WIDTH, window.innerWidth - 2 * GAP);
     const right = Math.max(GAP, window.innerWidth - bell.right);

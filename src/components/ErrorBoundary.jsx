@@ -1,5 +1,6 @@
 import { Component } from 'react';
 import logoSvg from '../assets/InfyExchange-logo-v2.svg';
+import { Banner, Button } from './ui/index.js';
 
 export class ErrorBoundary extends Component {
   constructor(props) {
@@ -21,53 +22,34 @@ export class ErrorBoundary extends Component {
   };
 
   render() {
-    if (this.state.hasError) {
-      return (
-        <>
-          {/* Plain markup on purpose: this screen sits outside the router and the login state, which the real Header needs. */}
-          <header>
-            <a className="logo" href="/">
-              <img src={logoSvg} alt="InfyExchange" style={{ width: '48px', height: '48px', objectFit: 'contain' }} />
-              <span>
-                <b>
-                  <em>Infy</em>Exchange
-                </b>
-              </span>
+    if (!this.state.hasError) return this.props.children;
+    // The technical message is for developers; people do not need it.
+    const detail = import.meta.env.DEV && this.state.error?.message;
+    const body = (
+      <div className="ix-crash">
+        <Banner tone="danger" title="Something went wrong">
+          This page hit a problem. Reloading usually fixes it. If it keeps happening, please tell an admin.
+        </Banner>
+        {detail && <pre className="ix-crash-detail">{this.state.error.message}</pre>}
+        <Button onClick={this.handleReload}>Reload the page</Button>
+      </div>
+    );
+    // Inside the app shell the bar stays, so only the page area is replaced.
+    if (this.props.inShell) return body;
+    // Last resort, outside the router and the login state: plain markup that needs neither.
+    return (
+      <>
+        <div className="ix-top" role="banner">
+          <div className="ix-top-in">
+            <a className="ix-logo" href="/" aria-label="InfyExchange home">
+              <img src={logoSvg} alt="" width="36" height="36" />
+              <span>InfyExchange</span>
             </a>
-          </header>
-          <main className="wide" style={{ textAlign: 'center', padding: '60px 20px' }}>
-            <div className="panel" style={{ maxWidth: '600px', margin: '0 auto', padding: '30px' }}>
-              <h2>Something went wrong</h2>
-              <p style={{ color: '#566276', margin: '14px 0 24px', lineHeight: 1.5 }}>
-                This page hit a problem. Reloading usually fixes it. If it keeps happening, please tell an admin.
-              </p>
-              {/* The technical message is for developers; people do not need it. */}
-              {import.meta.env.DEV && this.state.error?.message && (
-                <pre
-                  style={{
-                    background: '#f8fafc',
-                    color: '#c3283e',
-                    padding: '12px',
-                    borderRadius: '6px',
-                    textAlign: 'left',
-                    overflowX: 'auto',
-                    fontSize: '12px',
-                    marginBottom: '20px',
-                  }}
-                >
-                  {this.state.error.message}
-                </pre>
-              )}
-              <button className="primary" onClick={this.handleReload}>
-                Reload the page
-              </button>
-            </div>
-          </main>
-        </>
-      );
-    }
-
-    return this.props.children;
+          </div>
+        </div>
+        <div className="ix-content">{body}</div>
+      </>
+    );
   }
 }
 

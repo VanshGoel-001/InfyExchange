@@ -1,0 +1,35 @@
+/* InfyExchange: Night Cravings theme.
+   Sits on top of the dark theme in tokens.css (which also matches [data-theme="night"]).
+   Turn it on with <html data-theme="night">. Every pair below was checked for WCAG AA contrast.
+   Text on amber fills is stone-950. No new colours: all values are existing swatches. */
+
+[data-theme="night"] {
+  --surface-page: var(--stone-975);
+  --surface-card: var(--stone-900);
+  --surface-raised: var(--stone-800);
+  --surface-sunken: var(--stone-950);
+
+  --brand: var(--amber-400);
+  --brand-hover: var(--amber-100);
+  --brand-pressed: var(--amber-50);
+  --brand-subtle: var(--amber-800);
+  --text-brand: var(--amber-100);
+  --text-on-brand: var(--stone-950);
+  --focus: var(--amber-100);
+
+  --success-bg: var(--amber-800);
+  --success-fg: var(--amber-100);
+  --info-bg: var(--stone-800);
+  --info-fg: var(--stone-100);
+  --verified: var(--amber-100);
+}
+
+/* Theme change: cross-fade colours only, never layout. */
+html.ix-theme-switching * {
+  transition: background-color 240ms cubic-bezier(.2, 0, 0, 1),
+              color 240ms cubic-bezier(.2, 0, 0, 1),
+              border-color 240ms cubic-bezier(.2, 0, 0, 1) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.ix-theme-switching * { transition: none !important; }
+}

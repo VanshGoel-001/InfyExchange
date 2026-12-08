@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Header, Footer } from '../components/Layout';
 import { Field, FormError, PasswordInput } from '../components/Ui';
 import { useForm } from '../hooks/useForm';
 import { api, safe } from '../services/api';
@@ -30,7 +29,6 @@ export function ForgotPasswordPage() {
 
   return (
     <>
-      <Header />
       <div className="auth">
         <section>
           <h1>Forgot your password?</h1>
@@ -70,7 +68,6 @@ export function ForgotPasswordPage() {
           </form>
         )}
       </div>
-      <Footer />
     </>
   );
 }
@@ -89,7 +86,6 @@ export function UnsubscribePage() {
 
   return (
     <>
-      <Header />
       <main className="wide">
         <div className="page-status">
           <h1>Daily email</h1>

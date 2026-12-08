@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Copy, Flag, Inbox, LayoutDashboard, Mail, MapPin, Megaphone, Package, ScrollText, Tags, Trash2, Users } from 'lucide-react';
-import { AppShell } from '../components/Layout';
+import { AccountLayout } from '../components/Layout';
 import { Banner, Pill } from '../components/Ui';
 import { useAuth } from '../context/AuthContext';
 import { api, safe, toFailure } from '../services/api';
@@ -354,7 +354,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
   const deactivated = stats ? stats.total_users - stats.active_users : 0;
 
   return (
-    <AppShell>
+    <AccountLayout>
       <Banner title="Admin" subtitle="Look after members, listings and needs. Everything you change is recorded." />
 
       {error && hasData && <InlineError error={error} context="generic" onRetry={() => setError(null)} />}
@@ -811,6 +811,6 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
         </section>
       )}
       </SectionBoundary>
-    </AppShell>
+    </AccountLayout>
   );
 }

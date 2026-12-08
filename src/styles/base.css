@@ -1,0 +1,33 @@
+/* Page-level defaults from the design system. Loaded after the legacy stylesheet while screens migrate,
+   so these win over its element rules. */
+html { background: var(--surface-page); }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--surface-page);
+  color: var(--text-primary);
+  font-size: 16px;
+  line-height: 24px;
+  -webkit-font-smoothing: antialiased;
+}
+button, a, input, textarea, select { font-family: inherit; }
+
+/* One focus ring for every control: a gap in the page colour, then a brand ring. */
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* "hidden" here would make these scroll containers and stop the sticky bar and filter rail from sticking;
+   "clip" cuts sideways overflow without doing that. */
+html, body, #root { overflow-x: clip; }

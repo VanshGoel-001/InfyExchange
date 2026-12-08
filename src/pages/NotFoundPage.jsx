@@ -1,11 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Header } from '../components/Layout';
 import { Banner } from '../components/Ui';
 
 export default function NotFoundPage() {
   return (
     <>
-      <Header />
       <main className="wide" style={{ textAlign: 'center', padding: '60px 20px' }}>
         <Banner
           title="Page not found"

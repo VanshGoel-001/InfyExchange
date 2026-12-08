@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { Header } from '../components/Layout';
 import { Banner, Field, FormError, PhoneField, TipBox } from '../components/Ui';
 import VerifyEmail from '../components/VerifyEmail';
 import { useAuth } from '../context/AuthContext';
@@ -169,7 +168,6 @@ export default function PostingPage({ need = false }) {
 
   return (
     <>
-      <Header />
       <main className="wide">
         <Banner
           title={need ? 'Post a need' : 'Post a listing'}

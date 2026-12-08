@@ -1,6 +1,5 @@
 import { useLayoutEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Header } from './Layout';
 import { useOnline } from '../hooks/useOnline';
 import { abortPendingReads } from '../services/api';
 import { NO_ACCESS_MESSAGE, OFFLINE_MESSAGE } from '../utils/messages';
@@ -29,7 +28,6 @@ export function OfflineBanner() {
 export function NoAccess() {
   return (
     <>
-      <Header />
       <main className="wide">
         <div className="page-status">
           <p role="alert">{NO_ACCESS_MESSAGE}</p>

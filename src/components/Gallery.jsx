@@ -166,7 +166,7 @@ export default function Gallery({ images = [], title, category }) {
         </div>
         {count > 1 && (
           <>
-            <span className="gallery-count" aria-hidden="true">{index + 1}/{count}</span>
+            <span className="gallery-count" aria-hidden="true">{index + 1} of {count} · Click to zoom</span>
             <button type="button" className="gallery-arrow prev" aria-label="Previous photo" disabled={index === 0} onClick={() => go(index - 1)}>
               <ChevronLeft aria-hidden="true" />
             </button>

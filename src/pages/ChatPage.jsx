@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Ban, Flag, Send } from 'lucide-react';
-import { AppShell } from '../components/Layout';
+import { AccountLayout } from '../components/Layout';
 import { Avatar, Field, FormError, Pill } from '../components/Ui';
 import { ContactReveal } from './AccountPages';
 import { useAuth } from '../context/AuthContext';
@@ -164,18 +164,18 @@ export default function ChatPage() {
 
   if (loadError) {
     return (
-      <AppShell>
+      <AccountLayout>
         <InlineError text={loadError.text} action={loadError.action} onRetry={() => setAttempt((n) => n + 1)} />
         <Link className="primary" to="/activity">Back to enquiries</Link>
-      </AppShell>
+      </AccountLayout>
     );
   }
 
   if (!chat) {
     return (
-      <AppShell>
+      <AccountLayout>
         <p className="page-status">Loading chat…</p>
-      </AppShell>
+      </AccountLayout>
     );
   }
 
@@ -202,7 +202,7 @@ export default function ChatPage() {
   };
 
   return (
-    <AppShell>
+    <AccountLayout>
       <Link className="back-link" to="/activity">← Enquiries</Link>
 
       <section className="panel chat-head">
@@ -333,6 +333,6 @@ export default function ChatPage() {
           }}
         />
       )}
-    </AppShell>
+    </AccountLayout>
   );
 }

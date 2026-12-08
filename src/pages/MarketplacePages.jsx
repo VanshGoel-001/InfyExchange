@@ -1,155 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { BadgeCheck, CircleCheck, MapPin, Sparkles, Tag } from 'lucide-react';
-import { Header } from '../components/Layout';
-import { Avatar, Banner, Field, Flash, FormError, PhoneField, Pill } from '../components/Ui';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Field, Flash, FormError, PhoneField } from '../components/Ui';
 import VerifyEmail from '../components/VerifyEmail';
-import { ProductCard } from '../components/Cards';
 import Gallery from '../components/Gallery';
-import { SkeletonCard } from '../components/ErrorBoundary';
-import { api, safe } from '../services/api';
+import ListingTile from '../components/ListingTile';
+import { api } from '../services/api';
 import { useLoad } from '../hooks/useLoad';
 import { InlineError, SectionBoundary, SkeletonList } from '../components/Section';
-import FilterBar from '../components/FilterBar';
-import { categoryPath } from '../utils/categories';
-import { currentPath } from '../utils/redirect';
-import { applyClientFilters } from '../utils/filters';
-import {
-  CONDITIONS,
-  LISTING_STATUSES,
-  LISTING_TYPES,
-  ROLES,
-  formatDate,
-  formatPrice,
-  labelOf,
-  toneOf,
-} from '../utils/labels';
+import { Badge, Banner, Button, Icon, MemberChip, PriceTag } from '../components/ui/index.js';
+import { categoryLabel, findCategory } from '../utils/categories';
+import { TYPE_TONE, timeAgo } from '../utils/listingView';
+import { CONDITIONS, LISTING_STATUSES, ROLES, formatDate, labelOf, parseTime } from '../utils/labels';
 import { LIMITS, normalizePhone, phoneProblem, validateInterest } from '../utils/validate';
+import { toggleSaved, useSaved } from '../utils/saved';
 import { useAuth } from '../context/AuthContext';
 import { useForm } from '../hooks/useForm';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 
-export function ListingsPage() {
-  const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
-  const { token, user, loading: authLoading } = useAuth();
-  // null until the first real answer: an empty list is a real answer, a failed request is not.
-  const [items, setItems] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [failure, setFailure] = useState(null);
-  const areaLoad = useLoad(() => api.pickupAreas(), []);
+const firstName = (item) => item.owner_name?.split(' ')[0] || 'the owner';
 
-  const mine = params.get('scope') === 'mine';
-
-  // Only the newest request may update the screen: a slow answer to an earlier search must not overwrite it.
-  const latest = useRef(0);
-
-  const load = async (query) => {
-    const ticket = ++latest.current;
-    setLoading(true);
-    const clean = Object.fromEntries(Object.entries(query).filter(([key, value]) => key !== 'scope' && value !== ''));
-    const result = await safe(mine ? api.myListings(token) : api.listings({ limit: 100, ...clean }));
-    if (ticket !== latest.current || result.aborted) return;
-    setLoading(false);
-    if (!result.ok) {
-      // Keep the previous results on screen and say so in one line; never turn a failure into "no listings".
-      setFailure(result.error);
-      return;
-    }
-    setFailure(null);
-    setItems(mine && Object.keys(clean).length ? applyClientFilters(result.data, clean) : result.data);
-  };
-
-  useEffect(() => {
-    if (mine && !authLoading && !user) {
-      navigate(`/login?next=${encodeURIComponent(currentPath())}`, { replace: true });
-      return;
-    }
-    if (mine && authLoading) return;
-
-    load(Object.fromEntries(params.entries()));
-  }, [params.toString(), mine, token, user, authLoading]);
-
-  const clear = () => setParams(mine ? { scope: 'mine' } : {});
-
-  const filtered = Object.keys(Object.fromEntries(params.entries())).some((key) => key !== 'scope');
-
-  return (
-    <>
-      <Header />
-      <div className="page-layout catalogue-layout filterbar-layout">
-        <main>
-          <Banner
-            title={mine ? 'My listings' : 'Browse listings'}
-            subtitle={
-              mine
-                ? 'Listings you have posted on InfyExchange.'
-                : 'Find sports gear from fellow trainees: buy it, rent it, borrow it, or get it free.'
-            }
-          />
-          {mine && (
-            <p className="scope-note">
-              Showing only listings you posted. <Link to="/listings">See everything</Link>
-            </p>
-          )}
-
-          <SectionBoundary name="filters" context="generic"><FilterBar params={params} setParams={setParams} areaLoad={areaLoad} mine={mine} /></SectionBoundary>
-
-          <div className="listing-toolbar">
-            <h2>
-              {items === null ? (loading ? 'Loading…' : 'Listings') : `${items.length} ${items.length === 1 ? 'listing' : 'listings'}${filtered ? ' match your filters' : ''}`}
-            </h2>
-          </div>
-
-          <SectionBoundary name="listings list" context="listings">
-            {failure && <InlineError error={failure} context={params.get('search') ? 'search' : 'listings'} onRetry={() => load(Object.fromEntries(params.entries()))} />}
-
-            {items === null && loading && (
-              <div className="grid listing-grid">
-                {[...Array(6)].map((_, i) => (
-                  <SkeletonCard key={i} />
-                ))}
-              </div>
-            )}
-
-            {items !== null && (
-              <div className="grid listing-grid">
-                {items.map((p, i) => (
-                  <ProductCard item={p} i={i} key={p.id} />
-                ))}
-              </div>
-            )}
-          </SectionBoundary>
-
-          {items !== null && !loading && !items.length && !failure && (
-            <div className="empty-block">
-              {filtered ? (
-                <>
-                  <p>No results.</p>
-                  <div className="button-row">
-                    <button type="button" className="outline" onClick={clear}>Clear filters</button>
-                    {!mine && (
-                      <Link className="primary" to={`/needs/new${params.get('search') ? `?title=${encodeURIComponent(params.get('search'))}` : ''}`}>
-                        Post a need for it
-                      </Link>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p>{mine ? 'You have not posted anything yet.' : 'No listings have been posted yet.'}</p>
-                  <Link className="primary" to="/listings/new">Post a listing</Link>
-                </>
-              )}
-            </div>
-          )}
-        </main>
-      </div>
-    </>
-  );
-}
-
-function InterestPanel({ item, id }) {
-  const navigate = useNavigate();
+// What has been typed and whether it was sent. Held by the page, not the panel: the panel moves between the
+// side column and the phone sheet, and what someone typed must survive that.
+function useEnquiry(id) {
   const { token, user, refreshUser } = useAuth();
   const [sent, setSent] = useState(false);
   // Asked for once, with the first enquiry; after that the saved number is used.
@@ -173,40 +45,49 @@ function InterestPanel({ item, id }) {
     if (needsPhone) refreshUser().catch(() => {});
   });
 
+  return { form, bind, values, error, send, sent, needsPhone };
+}
+
+// The six states of the action card: your own listing, gone, logged out, email unconfirmed, sent, and the form.
+function InterestPanel({ item, enquiry }) {
+  const { token, user } = useAuth();
+  const { form, bind, values, error, send, sent, needsPhone } = enquiry;
+
   if (user?.id === item.owner_id) {
     return (
-      <div className="interest">
+      <div className="ld-state">
         <h2>This is your listing</h2>
         <p>Enquiries from other trainees appear under “Enquiries”.</p>
-        <Link className="primary" to="/activity">See enquiries</Link>
+        <Button to="/activity" fullWidth>See enquiries</Button>
       </div>
     );
   }
 
   if (item.status !== 'ACTIVE') {
     return (
-      <div className="interest">
+      <div className="ld-state">
         <h2>No longer available</h2>
         <p>This item is marked as {labelOf(LISTING_STATUSES, item.status).toLowerCase()}.</p>
-        <Link className="primary" to="/listings">Browse other listings</Link>
+        <Button variant="secondary" to="/listings" fullWidth>Browse other listings</Button>
       </div>
     );
   }
 
   if (!token) {
+    const next = encodeURIComponent(`/listings/${item.id}`);
     return (
-      <div className="interest">
+      <div className="ld-state">
         <h2>Interested in this listing?</h2>
-        <p>Log in to send {item.owner_name?.split(' ')[0] || 'the owner'} an enquiry. It only takes a moment.</p>
-        <button className="primary" onClick={() => navigate('/login')}>Log in to continue</button>
-        <p className="aside-link">New here? <Link to="/register">Create an account</Link></p>
+        <p>Log in to send {firstName(item)} an enquiry. It only takes a moment.</p>
+        <Button to={`/login?next=${next}`} fullWidth size="lg">Log in to continue</Button>
+        <p>New here? <Link to={`/register?next=${next}`}>Create an account</Link></p>
       </div>
     );
   }
 
   if (user && user.email_verified === false && !sent) {
     return (
-      <div className="interest">
+      <div className="ld-state">
         <VerifyEmail reason="Confirm your email address before you send an enquiry." />
       </div>
     );
@@ -214,33 +95,33 @@ function InterestPanel({ item, id }) {
 
   if (sent) {
     return (
-      <div className="interest">
+      <div className="ld-state" role="status">
         <h2>Enquiry sent</h2>
-        <p>
-          {item.owner_name?.split(' ')[0] || 'The owner'} will see it under “Enquiries”. If they accept,
-          you can chat and see their contact details there.
-        </p>
-        <Link className="outline" to="/activity">See my enquiries</Link>
+        <p>{firstName(item)} will see it under “Enquiries”. If they accept, you can chat and see their contact details there.</p>
+        <Button variant="secondary" to="/activity" fullWidth>See my enquiries</Button>
       </div>
     );
   }
 
   return (
-    <form className="interest" onSubmit={send} noValidate>
-      <h2>Interested in this listing?</h2>
-      <Field label="Message to the owner, optional" error={error('message')} hint={`${values.message.trim().length} / ${LIMITS.message[1]}`}>
-        <textarea {...bind('message')} maxLength={LIMITS.message[1]} placeholder="e.g. Is it still available? Can I pick it up this evening?" />
+    <form className="ld-form" onSubmit={send} noValidate>
+      <Field label={`Message to ${firstName(item)} (optional)`} error={error('message')} hint={`${values.message.trim().length} / ${LIMITS.message[1]}`}>
+        <textarea {...bind('message')} maxLength={LIMITS.message[1]} rows={4} placeholder="Is it still available? I can pick it up this evening." />
       </Field>
-      {needsPhone && <PhoneField {...bind('phone')} error={error('phone')} label="Your phone number" />}
+      {needsPhone && (
+        <>
+          <PhoneField {...bind('phone')} error={error('phone')} label="Your phone number" />
+          <p className="ld-hint">Asked once. Saved to your profile.</p>
+        </>
+      )}
       <FormError failure={form.failure} onRetry={form.resubmit}>{form.formError}</FormError>
-      <button className="primary" disabled={form.busy} aria-busy={form.busy}>
-        {form.busy ? 'Sending…' : 'Send enquiry'}
-      </button>
+      <Button type="submit" icon="send" size="lg" fullWidth loading={form.busy}>{form.busy ? 'Sending…' : 'Send enquiry'}</Button>
+      <p className="ld-private"><Icon name="lock" size={16} /><span>Your phone and email are shared only if {firstName(item)} accepts.</span></p>
     </form>
   );
 }
 
-/** A quiet "Report this listing" link for logged-in members who do not own it. */
+/** A quiet "Report this listing" button for logged-in members who do not own it. */
 function ReportListing({ item }) {
   const { token, user } = useAuth();
   const [open, setOpen] = useState(false);
@@ -254,25 +135,25 @@ function ReportListing({ item }) {
     setSent(true);
   });
 
-  if (sent) return <p className="report-note" role="status">Thank you. The admins will look at it.</p>;
+  if (sent) return <p className="ld-report-note" role="status">Thank you. The admins will look at it.</p>;
 
   return open ? (
-    <form className="report-form" onSubmit={send} noValidate>
+    <form className="ld-report" onSubmit={send} noValidate>
       <Field label="What is wrong with this listing?" error={form.error('reason')} hint="For example: something that is not allowed on campus.">
         <textarea {...form.bind('reason')} maxLength={500} rows={3} />
       </Field>
       <FormError failure={form.failure} onRetry={form.resubmit}>{form.formError}</FormError>
-      <div className="button-row">
-        <button className="danger compact" disabled={form.busy}>{form.busy ? 'Sending…' : 'Send report'}</button>
-        <button type="button" className="outline compact" onClick={() => setOpen(false)} disabled={form.busy}>Cancel</button>
+      <div className="ld-row">
+        <Button type="submit" variant="danger" loading={form.busy}>{form.busy ? 'Sending…' : 'Send report'}</Button>
+        <Button variant="secondary" onClick={() => setOpen(false)} disabled={form.busy}>Cancel</Button>
       </div>
     </form>
   ) : (
-    <button type="button" className="link-button report-link" onClick={() => setOpen(true)}>Report this listing</button>
+    <button type="button" className="ld-report-link" onClick={() => setOpen(true)}><Icon name="flag" size={16} />Report this listing</button>
   );
 }
 
-// Keeps the writer's line breaks and shows four lines until "Read more" is pressed.
+// Keeps the writer's line breaks and shows six lines until "Read more" is pressed.
 function Description({ text }) {
   const body = useRef(null);
   const [open, setOpen] = useState(false);
@@ -289,11 +170,11 @@ function Description({ text }) {
   }, [text, open]);
 
   return (
-    <section className="panel description">
-      <h2>Description</h2>
-      <p ref={body} className={open ? '' : 'clamped'}>{text}</p>
+    <section className="ld-about">
+      <h2>About this item</h2>
+      <p ref={body} className={open ? '' : 'is-clamped'}>{text}</p>
       {(long || open) && (
-        <button type="button" className="read-more" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <button type="button" className="ld-more" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
           {open ? 'Show less' : 'Read more'}
         </button>
       )}
@@ -301,98 +182,158 @@ function Description({ text }) {
   );
 }
 
-export function DetailPage() {
-  const { id } = useParams();
+function Similar({ item }) {
+  const category = findCategory(item.category)?.main?.slug ?? item.category;
+  const load = useLoad(() => api.listings({ category, limit: 5 }), [category]);
+  const others = (Array.isArray(load.data) ? load.data : []).filter((other) => other.id !== item.id).slice(0, 4);
+  if (!others.length) return null;
+  return (
+    <section className="ld-similar" aria-labelledby="ld-similar">
+      <h2 id="ld-similar">Similar on campus</h2>
+      <div className="br-grid">{others.map((other) => <ListingTile key={other.id} item={other} />)}</div>
+    </section>
+  );
+}
+
+function ListingDetail({ id }) {
   const navigate = useNavigate();
+  const saved = useSaved(Number(id));
+  const sheet = useRef(null);
+  const phone = useMediaQuery('(max-width: 639px)');
+  const enquiry = useEnquiry(id);
   // Three different answers: still loading, the server says there is no such listing, or the request failed.
   const load = useLoad(() => api.listing(id), [id]);
   const item = load.status === 'ready' ? load.data : null;
 
+  useEffect(() => {
+    if (!item) return undefined;
+    const before = document.title;
+    document.title = `${item.title} · InfyExchange`;
+    return () => {
+      document.title = before;
+    };
+  }, [item]);
+
   if (load.status === 'loading') {
-    return (
-      <>
-        <Header />
-        <main className="wide detail">
-          <SkeletonList rows={3} />
-        </main>
-      </>
-    );
+    return <main className="ld"><SkeletonList rows={3} /></main>;
   }
 
   if (!item) {
     const gone = load.error?.kind === 'notfound';
     return (
-      <>
-        <Header />
-        <main className="wide detail">
-          {gone ? (
-            <p role="alert" className="error">This listing could not be found. It may have been removed.</p>
-          ) : (
-            <InlineError error={load.error} context="listings" onRetry={load.reload} />
-          )}
-          <button className="primary" onClick={() => navigate('/listings')}>
-            Back to all listings
-          </button>
-        </main>
-      </>
+      <main className="ld">
+        {gone ? (
+          <Banner tone="warning" title="This listing could not be found">It may have been removed.</Banner>
+        ) : (
+          <InlineError error={load.error} context="listings" onRetry={load.reload} />
+        )}
+        <p><Button to="/listings">Back to all listings</Button></p>
+      </main>
     );
   }
 
-  const specs = [
-    [Tag, 'Category', categoryPath(item.category)],
-    ...(item.brand ? [[BadgeCheck, 'Brand', item.brand]] : []),
-    [Sparkles, 'Condition', labelOf(CONDITIONS, item.condition)],
-    [MapPin, 'Pickup area', item.location],
-    [CircleCheck, 'Availability', labelOf(LISTING_STATUSES, item.status)],
+  const tone = TYPE_TONE[item.listing_type] ?? 'sale';
+  const found = findCategory(item.category);
+  const joined = parseTime(item.owner_joined)?.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  const details = [
+    ['Category', found?.main ? `${found.main.label} › ${found.label}` : categoryLabel(item.category)],
+    ...(item.brand ? [['Brand', item.brand]] : []),
+    ['Condition', labelOf(CONDITIONS, item.condition)],
+    ['Pickup', item.location],
+    ['Posted', formatDate(item.created_at)],
+    ...(item.status !== 'ACTIVE' ? [['Availability', labelOf(LISTING_STATUSES, item.status)]] : []),
   ];
 
+  const meet = <Banner tone="info" title="Meet on campus">Hand over in a shared space like the food court or hostel lobby.</Banner>;
+  const panel = <SectionBoundary name="enquiry panel" context="enquiry"><InterestPanel item={item} enquiry={enquiry} /></SectionBoundary>;
+
   return (
-    <>
-      <Header />
-      <main className="wide detail">
-        <Flash />
-        <button className="back-link" onClick={() => navigate(-1)}>
-          ← Back
-        </button>
+    <main className="ld">
+      <Flash />
+      <nav className="ld-crumbs" aria-label="Breadcrumb">
+        <Link to="/listings"><Icon name="left" size={16} />Browse</Link>
+        {found?.main && <><span>/</span><Link to={`/listings?category=${found.main.slug}`}>{found.main.label}</Link></>}
+        <span>/</span>
+        <span aria-current="page">{categoryLabel(item.category)}</span>
+      </nav>
 
-        <div className="detail-grid">
+      <div className="ld-grid">
+        <div className="ld-photo">
           <SectionBoundary name="photos" context="generic"><Gallery images={item.images} title={item.title} category={item.category} /></SectionBoundary>
-
-          <section className="item-info">
-            <Pill tone={toneOf(LISTING_TYPES, item.listing_type)}>{labelOf(LISTING_TYPES, item.listing_type)}</Pill>
-            <h1>{item.title}</h1>
-            <strong>{formatPrice(item.price, item.price_unit)}</strong>
-            <p>Posted {formatDate(item.created_at)}</p>
-            <div className="specs">
-              {specs.map(([Icon, name, value]) => (
-                <span key={name}>
-                  <Icon aria-hidden="true" />
-                  <b>
-                    {name}
-                    <small>{value}</small>
-                  </b>
-                </span>
-              ))}
-            </div>
-          </section>
-
-          <aside>
-            <div className="panel posted">
-              <h3>Posted by</h3>
-              <Avatar src={item.owner_avatar_url} name={item.owner_name} className="large-avatar tiny" />
-              <b>
-                {item.owner_name}
-                <small>{labelOf(ROLES, item.owner_role)}</small>
-              </b>
-            </div>
-
-            <SectionBoundary name="enquiry panel" context="enquiry"><InterestPanel item={item} id={id} /></SectionBoundary>
-            <SectionBoundary name="report" context="generic"><ReportListing item={item} /></SectionBoundary>
-          </aside>
-
-          <SectionBoundary name="description" context="generic"><Description text={item.description} /></SectionBoundary>
+          <span className="ld-badge"><Badge tone={tone} /></span>
+          <button type="button" className="ld-round ld-back" aria-label="Back" onClick={() => navigate(-1)}><Icon name="left" /></button>
+          <button type="button" className="ld-round ld-save" aria-pressed={saved} aria-label={saved ? 'Remove from saved' : 'Save listing'} onClick={() => toggleSaved(item.id)}>
+            <Icon name="heart" filled={saved} />
+          </button>
         </div>
-      </main>
-    </>
+
+        <aside className="ld-side">
+          <div className="ld-card">
+            <div className="ld-mobile-top"><Badge tone={tone} /><span>Posted {timeAgo(item.created_at)}</span></div>
+            <h1>{item.title}</h1>
+            <PriceTag type={tone} amount={item.price} unit={item.price_unit ?? undefined} size="lg" />
+            <div className="ld-meta">
+              <span><Icon name="pin" size={16} />{item.location}{phone ? ` · ${labelOf(CONDITIONS, item.condition)}` : ''}</span>
+              <span><Icon name="clock" size={16} />Posted {timeAgo(item.created_at)}</span>
+            </div>
+            {!phone && panel}
+          </div>
+          <div className="ld-owner">
+            <MemberChip
+              name={item.owner_name}
+              photo={item.owner_avatar_url ?? undefined}
+              role={labelOf(ROLES, item.owner_role) || 'Trainee'}
+              joined={joined}
+              verified={item.owner_verified}
+            />
+          </div>
+          {!phone && meet}
+        </aside>
+
+        <div className="ld-main">
+          <SectionBoundary name="description" context="generic"><Description text={item.description} /></SectionBoundary>
+          <section className="ld-details">
+            <h2>Details</h2>
+            <dl>
+              {details.map(([name, value]) => (
+                <div key={name}><dt>{name}</dt><dd>{value}</dd></div>
+              ))}
+            </dl>
+          </section>
+          {phone && meet}
+          <SectionBoundary name="report" context="generic"><ReportListing item={item} /></SectionBoundary>
+        </div>
+      </div>
+
+      <SectionBoundary name="similar listings" context="listings"><Similar item={item} /></SectionBoundary>
+
+      <div className="ld-bar">
+        <div>
+          <PriceTag type={tone} amount={item.price} unit={item.price_unit ?? undefined} size="md" />
+          <small>Pickup on campus</small>
+        </div>
+        <Button size="lg" fullWidth onClick={() => sheet.current?.showModal()}>{item.status === 'ACTIVE' ? 'Enquire' : 'See status'}</Button>
+      </div>
+
+      {/* Stays mounted while closed, so a half-written message is still there when it is opened again. */}
+      {phone && (
+        <dialog ref={sheet} className="br-sheet ld-sheet" aria-label="Enquire about this listing" onClick={(e) => e.target === sheet.current && sheet.current.close()}>
+          <div className="br-sheet-in">
+            <div className="br-handle" aria-hidden="true" />
+            <div className="br-sheet-head">
+              <h2>Enquire</h2>
+              <button type="button" className="br-sheet-close" aria-label="Close" onClick={() => sheet.current?.close()}><Icon name="x" /></button>
+            </div>
+            <div className="br-sheet-body ld-sheet-body">{panel}</div>
+          </div>
+        </dialog>
+      )}
+    </main>
   );
+}
+
+// Keyed by the id, so moving from one listing to another starts the page fresh.
+export function DetailPage() {
+  const { id } = useParams();
+  return <ListingDetail key={id} id={id} />;
 }

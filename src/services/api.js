@@ -82,7 +82,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * with backoff for GET requests only (never for writes). Failures throw ApiError with a `kind`; most
  * callers use `safe()` below, which never throws.
  */
-export async function request(path, { token, body, headers, ...options } = {}) {
+export async function request(path, { token, body, headers, withTotal, ...options } = {}) {
   const effectiveToken = token || localStorage.getItem('infy_token');
   const isRead = !options.method || options.method === 'GET';
   const maxRetries = isRead ? 1 : 0;
@@ -141,7 +141,12 @@ export async function request(path, { token, body, headers, ...options } = {}) {
         throw failure;
       }
 
-      return response.status === 204 ? null : await response.json();
+      if (response.status === 204) return null;
+      const payload = await response.json();
+      if (!withTotal) return payload;
+      // null when the API does not send the header (an older release): the screen then makes no claim about a total.
+      const total = response.headers.get('X-Total-Count');
+      return { items: payload, total: total === null ? null : Number(total) };
     } catch (err) {
       const unreachable = err.name === 'TypeError' || err.message === 'Failed to fetch';
       // Slow or dropped connection: one more try for a read, after a short wait.
@@ -233,6 +238,9 @@ export const api = {
 
   // Listings
   listings: (query) => request(`/listings${query ? `?${new URLSearchParams(query)}` : ''}`),
+  // One page of listings with the number that match in all: { items, total }.
+  listingsPage: (query) => request(`/listings?${new URLSearchParams(query)}`, { withTotal: true }),
+  listingFacets: (query) => request(`/listings/facets?${new URLSearchParams(query)}`),
   pickupAreas: () => request('/pickup-areas'),
   categories: () => request('/categories'),
   listing: (id) => request(`/listings/${id}`),

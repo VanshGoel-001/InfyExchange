@@ -1,5 +1,4 @@
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Header } from '../components/Layout';
 import { Banner, Field, FormError } from '../components/Ui';
 import { useAuth } from '../context/AuthContext';
 import { useForm } from '../hooks/useForm';
@@ -30,7 +29,6 @@ export default function CompleteProfilePage() {
 
   return (
     <>
-      <Header />
       <main className="wide">
         <Banner
           title={`Welcome, ${user.name.split(' ')[0]}!`}

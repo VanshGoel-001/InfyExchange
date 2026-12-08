@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Inbox, Megaphone, Package, Pencil, Send } from 'lucide-react';
-import { AppShell } from '../components/Layout';
+import { AccountLayout } from '../components/Layout';
+import PhoneAccount from '../components/shell/PhoneAccount';
 import { Avatar, Banner, Field, Flash, FormError, Pill } from '../components/Ui';
 import { api, safe, toFailure } from '../services/api';
 import { InlineError, SectionBoundary } from '../components/Section';
@@ -74,7 +75,8 @@ export function ProfilePage() {
   ];
 
   return (
-    <AppShell>
+    <AccountLayout>
+      <PhoneAccount />
       <Banner title="My profile" subtitle="Your details and a quick look at what you have going on." />
       <Flash />
 
@@ -152,7 +154,7 @@ export function ProfilePage() {
           </div>
         </section>
       </div>
-    </AppShell>
+    </AccountLayout>
   );
 }
 
@@ -206,7 +208,7 @@ export function ActivityPage() {
   };
 
   return (
-    <AppShell>
+    <AccountLayout>
       <Banner
         title="Enquiries"
         subtitle="People who asked about your listings, and the listings you asked about."
@@ -227,7 +229,7 @@ export function ActivityPage() {
           <Offers token={token} />
         </SectionBoundary>
       </div>
-    </AppShell>
+    </AccountLayout>
   );
 }
 
@@ -293,7 +295,7 @@ export function MyListingsPage() {
   };
 
   return (
-    <AppShell>
+    <AccountLayout>
       <Banner title="My listings" subtitle="Everything you have posted for the community." />
       <Flash />
       <div className="personal-page-head">
@@ -356,7 +358,7 @@ export function MyListingsPage() {
           <Link className="primary" to="/listings/new">Post a listing</Link>
         </section>
       )}
-    </AppShell>
+    </AccountLayout>
   );
 }
 
@@ -447,7 +449,7 @@ export function MyNeedsPage() {
   };
 
   return (
-    <AppShell>
+    <AccountLayout>
       <Banner title="My needs" subtitle="Things you have asked the community for." kind="need" />
       <Flash />
       <div className="personal-page-head">
@@ -479,7 +481,7 @@ export function MyNeedsPage() {
           <Link className="primary" to="/needs/new">Post a need</Link>
         </section>
       )}
-    </AppShell>
+    </AccountLayout>
   );
 }
 

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Header, Footer } from '../components/Layout';
 import { Field, FormError, PasswordInput } from '../components/Ui';
 import GoogleButton, { GOOGLE_CLIENT_ID } from '../components/GoogleButton';
 import { useAuth } from '../context/AuthContext';
@@ -76,7 +75,6 @@ export default function AuthPage({ register = false }) {
 
   return (
     <>
-      <Header />
       <div className="auth">
         <section>
           <h1>{register ? 'Join InfyExchange' : 'Welcome back'}</h1>
@@ -154,7 +152,6 @@ export default function AuthPage({ register = false }) {
           </p>
         </form>
       </div>
-      <Footer />
     </>
   );
 }
