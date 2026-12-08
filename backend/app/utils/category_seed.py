@@ -102,6 +102,7 @@ SEED: list[tuple[str, str, list[tuple[str, str, str]]]] = [
         ("Energy bars", "energy bar, granola", "BOTH"),
         ("Late-night snacks", "late night, midnight, snack, maggi, hungry, food", "NEED"),
         ("Other packaged food", "food, packaged", "BOTH"),
+        ("Drinks", "drink, juice, soda, cold coffee, milk, buttermilk, lemonade", "BOTH"),
     ]),
     ("Books & stationery", "book", [
         ("Engineering textbooks", "engineering, textbook, programming, java, dsa", "BOTH"),

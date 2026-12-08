@@ -145,6 +145,23 @@ class TestOffers:
         notice = db_session.scalar(select(Notification).where(Notification.user_id == asker.id))
         assert (notice.kind, notice.actor_id, notice.listing_title, notice.detail) == ("offer_received", helper.id, "Spare racket", "Need a racket")
 
+    def test_an_offer_cannot_be_accepted_after_a_block(self, client, db_session, scene):
+        """TC-API-OFR-009 | AC-08.3 | T11 | negative | a block made after the offer, in either direction, stops the accept, so no enquiry opens and no contact details can be read"""
+        from app.models import UserBlock
+
+        asker, helper, need, listing = scene
+        offer = self._offer(client, helper, need, listing).json()
+        for blocker, blocked in ((asker, helper), (helper, asker)):
+            block = UserBlock(blocker_id=blocker.id, blocked_id=blocked.id)
+            db_session.add(block)
+            db_session.commit()
+            response = client.patch(f"{OFFERS}/offers/{offer['id']}/accept", headers=auth_headers(asker))
+            assert response.status_code == 403
+            assert _count(db_session, Interest) == 0
+            db_session.delete(block)
+            db_session.commit()
+        assert client.patch(f"{OFFERS}/offers/{offer['id']}/accept", headers=auth_headers(asker)).status_code == 200
+
     def test_rules(self, client, db_session, scene):
         """TC-API-OFR-002 | AC-08.3 | T11 | negative | not for your own need, only your own available listing, only an active need, not twice, never when blocked, and a confirmed email"""
         from app.models import UserBlock

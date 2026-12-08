@@ -171,6 +171,10 @@ def accept_offer(
     offer = _own_pending(db, offer_id, current_user)
     listing = offer.listing
 
+    # Either of them may have blocked the other since the offer was made; accepting would reveal contact details.
+    if is_blocked_between(db, current_user.id, offer.offerer_id):
+        raise HTTPException(status_code=403, detail="You can no longer accept this offer")
+
     if listing.status != ListingStatus.ACTIVE:
         raise HTTPException(status_code=400, detail="That listing is no longer available")
 

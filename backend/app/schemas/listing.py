@@ -47,6 +47,9 @@ class ListingImageResponse(BaseModel):
 class ListingDetailResponse(ListingResponse):
     images: list[ListingImageResponse]
     owner_name: str
+    # For the owner card: whether their email is confirmed, and when their account was made.
+    owner_verified: bool = False
+    owner_joined: datetime | None = None
 
 
 class ListingUpdate(BaseModel):

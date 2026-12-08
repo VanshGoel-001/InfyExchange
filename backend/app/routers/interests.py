@@ -573,7 +573,8 @@ def close_deal(
     listing = db.scalar(
         select(Listing)
         .where(Listing.id == interest.listing_id)
-        .with_for_update()
+        # of=Listing: the pickup area is outer-joined, and PostgreSQL cannot lock that side.
+        .with_for_update(of=Listing)
         .execution_options(populate_existing=True)
     )
 

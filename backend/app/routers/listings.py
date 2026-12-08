@@ -12,9 +12,10 @@ from fastapi import (
     HTTPException,
     Query,
     Request,
+    Response,
     UploadFile,
 )
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, literal_column, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import (
     Session,
@@ -127,6 +128,8 @@ def _serialize_listing_detail(
     return {
         **_serialize_listing(listing),
         "images": listing.images,
+        "owner_verified": listing.owner is not None and listing.owner.email_verified_at is not None,
+        "owner_joined": listing.owner.created_at if listing.owner is not None else None,
     }
 
 
@@ -356,12 +359,80 @@ async def create_listing(
     )
 
 
+def _filtered(
+    db: Session,
+    statement,
+    *,
+    category=None,
+    listing_type=None,
+    location=None,
+    pickup_area_id=None,
+    block_no=None,
+    condition=None,
+    min_price=None,
+    max_price=None,
+    skip: frozenset = frozenset(),
+):
+    """The shared where-clauses of the list and the facet counts. `skip` names a filter to leave out, so a
+    facet can count what choosing each of its values would give with all the *other* filters kept."""
+    statement = statement.where(
+        # Listings never expire: one stays visible until its owner or an admin removes it.
+        Listing.status == ListingStatus.ACTIVE,
+    )
+
+    if category and "category" not in skip:
+        slugs = categories.filter_slugs(db, category)
+        statement = statement.where(
+            or_(
+                Listing.category_slug.in_(slugs),
+                # Rows the previous release wrote during a rollout have only the old code.
+                and_(
+                    Listing.category_slug.is_(None),
+                    Listing.category.in_(categories.legacy_codes_for(slugs)),
+                ),
+            )
+        )
+
+    if listing_type and "listing_type" not in skip:
+        statement = statement.where(Listing.listing_type == listing_type)
+
+    if location:
+        statement = statement.where(contains(Listing.location, location))
+
+    if pickup_area_id is not None and "pickup_area" not in skip:
+        statement = statement.where(Listing.pickup_area_id == pickup_area_id)
+
+    if block_no is not None:
+        statement = statement.where(Listing.block_no == block_no)
+
+    if condition and "condition" not in skip:
+        statement = statement.where(Listing.condition == condition)
+
+    if "price" not in skip:
+        if min_price is not None:
+            statement = statement.where(Listing.price >= min_price)
+
+        if max_price is not None:
+            statement = statement.where(Listing.price <= max_price)
+
+    return statement
+
+
+def _check_sort(sort: str | None) -> None:
+    if sort is not None and sort not in SORTS:
+        raise HTTPException(
+            status_code=422,
+            detail="sort: Choose relevance, newest, price_asc or price_desc",
+        )
+
+
 @router.get(
     "",
     response_model=list[ListingResponse],
 )
 def get_listings(
     request: Request,
+    response: Response,
     search: str | None = Query(None),
     # A subcategory slug, or a main category's slug for everything under it.
     category: str | None = Query(None, max_length=40),
@@ -383,72 +454,33 @@ def get_listings(
         "Too many requests. Please slow down.",
     )
 
-    query = select(Listing).options(
-        joinedload(Listing.owner),
-        selectinload(Listing.images),
-    ).where(
-        # Listings never expire: one stays visible until its owner or an admin removes it.
-        Listing.status == ListingStatus.ACTIVE,
+    _check_sort(sort)
+
+    query = _filtered(
+        db,
+        select(Listing).options(
+            joinedload(Listing.owner),
+            selectinload(Listing.images),
+        ),
+        category=category,
+        listing_type=listing_type,
+        location=location,
+        pickup_area_id=pickup_area_id,
+        block_no=block_no,
+        condition=condition,
+        min_price=min_price,
+        max_price=max_price,
     )
-
-    if sort is not None and sort not in SORTS:
-        raise HTTPException(
-            status_code=422,
-            detail="sort: Choose relevance, newest, price_asc or price_desc",
-        )
-
-    if category:
-        slugs = categories.filter_slugs(db, category)
-        query = query.where(
-            or_(
-                Listing.category_slug.in_(slugs),
-                # Rows the previous release wrote during a rollout have only the old code.
-                and_(
-                    Listing.category_slug.is_(None),
-                    Listing.category.in_(categories.legacy_codes_for(slugs)),
-                ),
-            )
-        )
-
-    if listing_type:
-        query = query.where(
-            Listing.listing_type == listing_type
-        )
-
-    if location:
-        query = query.where(
-            contains(Listing.location, location)
-        )
-
-    if pickup_area_id is not None:
-        query = query.where(
-            Listing.pickup_area_id == pickup_area_id
-        )
-
-    if block_no is not None:
-        query = query.where(
-            Listing.block_no == block_no
-        )
-
-    if condition:
-        query = query.where(
-            Listing.condition == condition
-        )
-
-    if min_price is not None:
-        query = query.where(Listing.price >= min_price)
-
-    if max_price is not None:
-        query = query.where(Listing.price <= max_price)
 
     def run(mode: str):
         statement = apply_listing_search(db, query, search, sort, mode)
-        return db.scalars(statement.offset(skip).limit(limit)).all()
+        total = db.scalar(select(func.count()).select_from(statement.order_by(None).subquery()))
+        return db.scalars(statement.offset(skip).limit(limit)).all(), total
 
     mode = search_mode(db)
 
     try:
-        listings = run(mode)
+        listings, total = run(mode)
     except SQLAlchemyError:
         if mode != "ranked":
             raise
@@ -456,12 +488,100 @@ def get_listings(
         # Ranked search is an extra. If its query ever fails, answer with the basic search instead of an error.
         db.rollback()
         logger.exception("Ranked search failed; answered with basic search.")
-        listings = run("basic")
+        listings, total = run("basic")
+
+    # The real number of matches, so the screen never shows a page size ("100 listings") as the total.
+    response.headers["X-Total-Count"] = str(total)
 
     return [
         _serialize_listing(listing)
         for listing in listings
     ]
+
+
+PRICE_BUCKETS = 16
+PRICE_BUCKET_WIDTH = 250
+
+
+@router.get("/facets")
+def get_listing_facets(
+    request: Request,
+    search: str | None = Query(None),
+    category: str | None = Query(None, max_length=40),
+    listing_type: ListingType | None = Query(None),
+    location: str | None = Query(None),
+    pickup_area_id: int | None = Query(None),
+    block_no: int | None = Query(None, ge=1, le=100),
+    condition: ItemCondition | None = Query(None),
+    min_price: int | None = Query(None, ge=0),
+    max_price: int | None = Query(None, ge=0),
+    db: Session = Depends(get_db),
+):
+    """How many listings each filter value would give, with every *other* active filter kept.
+
+    The Browse screen uses these to show counts and to disable a value that would give nothing."""
+
+    read_limiter.enforce(
+        client_key(request, "read-facets"),
+        "Too many requests. Please slow down.",
+    )
+
+    filters = dict(
+        category=category,
+        listing_type=listing_type,
+        location=location,
+        pickup_area_id=pickup_area_id,
+        block_no=block_no,
+        condition=condition,
+        min_price=min_price,
+        max_price=max_price,
+    )
+    mode = search_mode(db)
+
+    def counted(*columns, skip: tuple = ()):
+        statement = _filtered(db, select(*columns, func.count(Listing.id)).select_from(Listing), skip=frozenset(skip), **filters)
+        statement = apply_listing_search(db, statement, search, "newest", mode).order_by(None)
+        return statement
+
+    def grouped(column, skip: tuple):
+        rows = db.execute(counted(column, skip=skip).group_by(column)).all()
+        return {key: count for key, count in rows if key is not None}
+
+    def run():
+        listing_types = grouped(Listing.listing_type, ("listing_type",))
+        subcategories = grouped(Listing.category_slug, ("category",))
+        conditions = grouped(Listing.condition, ("condition",))
+        areas = grouped(Listing.pickup_area_id, ("pickup_area",))
+
+        # Where prices sit, for sale and rent only (the others are free), under every filter but price itself.
+        # A literal, not a bound value: PostgreSQL must see the same expression in SELECT and GROUP BY.
+        bucket = Listing.price.op("/")(literal_column(str(PRICE_BUCKET_WIDTH)))
+        paid = counted(bucket, skip=("price",)).where(Listing.listing_type.in_((ListingType.SELL, ListingType.RENT))).group_by(bucket)
+        histogram = [0] * PRICE_BUCKETS
+
+        for index, count in db.execute(paid).all():
+            histogram[min(int(index), PRICE_BUCKETS - 1)] += count
+
+        total = db.scalar(counted().with_only_columns(func.count(Listing.id)))
+        return {
+            "total": total,
+            "listing_types": {getattr(key, "value", key): count for key, count in listing_types.items()},
+            "categories": subcategories,
+            "conditions": {getattr(key, "value", key): count for key, count in conditions.items()},
+            "pickup_areas": {str(key): count for key, count in areas.items()},
+            "price_histogram": histogram,
+        }
+
+    try:
+        return run()
+    except SQLAlchemyError:
+        if mode != "ranked":
+            raise
+
+        db.rollback()
+        logger.exception("Ranked search failed; counted with the basic search.")
+        mode = "basic"
+        return run()
 
 
 @router.get(

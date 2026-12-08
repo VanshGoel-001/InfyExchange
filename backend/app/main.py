@@ -136,7 +136,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
     # So the SPA can read the request id from a failed response (shown to admins, never to members).
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", "X-Total-Count"],
 )
 
 # Opt-in host header validation for deployments where the public host is known
