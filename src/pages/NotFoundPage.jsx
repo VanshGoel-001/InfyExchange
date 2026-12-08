@@ -1,31 +1,16 @@
-import { Link } from 'react-router-dom';
-import { Banner } from '../components/Ui';
+import { Button } from '../components/ui/index.js';
 
 export default function NotFoundPage() {
   return (
-    <>
-      <main className="wide" style={{ textAlign: 'center', padding: '60px 20px' }}>
-        <Banner
-          title="Page not found"
-          subtitle="That page does not exist, or the link is out of date."
-        />
-        <div style={{ marginTop: '30px' }}>
-          <p style={{ color: '#566276', fontSize: '16px', marginBottom: '20px' }}>
-            Looking for something? Browse what other trainees are sharing, or see what they are asking for.
-          </p>
-          <div style={{ display: 'inline-flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
-            <Link className="primary" to="/listings">
-              Browse listings
-            </Link>
-            <Link className="outline" to="/needs">
-              See needs
-            </Link>
-            <Link className="outline" to="/">
-              Back to Home
-            </Link>
-          </div>
-        </div>
-      </main>
-    </>
+    <main className="sys">
+      <span className="sys-code" aria-hidden="true">404</span>
+      <h1>This page isn't here</h1>
+      <p>It may have been moved, or the listing was taken down.</p>
+      <div className="sys-actions">
+        <Button to="/listings">Browse listings</Button>
+        <Button variant="tertiary" to="/needs">Requests</Button>
+        <Button variant="tertiary" to="/">Home</Button>
+      </div>
+    </main>
   );
 }

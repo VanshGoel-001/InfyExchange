@@ -1,6 +1,6 @@
 import { Component } from 'react';
 import logoSvg from '../assets/InfyExchange-logo-v2.svg';
-import { Banner, Button } from './ui/index.js';
+import { Button, Icon } from './ui/index.js';
 
 export class ErrorBoundary extends Component {
   constructor(props) {
@@ -26,10 +26,10 @@ export class ErrorBoundary extends Component {
     // The technical message is for developers; people do not need it.
     const detail = import.meta.env.DEV && this.state.error?.message;
     const body = (
-      <div className="ix-crash">
-        <Banner tone="danger" title="Something went wrong">
-          This page hit a problem. Reloading usually fixes it. If it keeps happening, please tell an admin.
-        </Banner>
+      <div className="sys">
+        <span className="sys-icon is-danger"><Icon name="alert" size={24} /></span>
+        <h1>Something went wrong</h1>
+        <p>This page hit an error. Reloading usually fixes it. Anything you posted is saved.</p>
         {detail && <pre className="ix-crash-detail">{this.state.error.message}</pre>}
         <Button onClick={this.handleReload}>Reload the page</Button>
       </div>

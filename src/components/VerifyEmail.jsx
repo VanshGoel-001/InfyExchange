@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Field, FormError } from './Ui';
+import { Button, Icon } from './ui/index.js';
 import { useAuth } from '../context/AuthContext';
 import { useForm } from '../hooks/useForm';
 import { api, safe } from '../services/api';
@@ -38,24 +39,24 @@ export default function VerifyEmail({ reason = 'Confirm your email address to co
   });
 
   return (
-    <div className="verify-email">
-      <h2>Confirm your email</h2>
+    <div className="ve">
+      <span className="sys-icon"><Icon name="mail" size={24} /></span>
+      <h2>{sent ? 'Check your email' : 'Confirm your email'}</h2>
       <p>
-        {reason} We will send a 6-digit code to <b>{user.email}</b>.
+        {sent ? <>We sent a 6-digit code to <b>{user.email}</b>. It works for 10 minutes; check the spam folder too.</>
+          : <>{reason} We will send a 6-digit code to <b>{user.email}</b>.</>}
       </p>
       {!sent ? (
-        <button type="button" className="primary" onClick={sendCode} disabled={sending} aria-busy={sending}>
-          {sending ? 'Sending…' : 'Send me the code'}
-        </button>
+        <Button onClick={sendCode} loading={sending}>{sending ? 'Sending…' : 'Send me the code'}</Button>
       ) : (
         <form onSubmit={confirm} noValidate>
-          <Field label="6-digit code" error={form.error('code')} hint="Check your inbox, and the spam folder. The code works for 10 minutes.">
+          <Field label="6-digit code" error={form.error('code')}>
             <input {...form.bind('code')} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
           </Field>
           <FormError failure={form.failure} onRetry={form.resubmit}>{form.formError}</FormError>
-          <div className="button-row">
-            <button className="primary" disabled={form.busy} aria-busy={form.busy}>{form.busy ? 'Checking…' : 'Confirm'}</button>
-            <button type="button" className="outline" onClick={sendCode} disabled={sending}>{sending ? 'Sending…' : 'Send a new code'}</button>
+          <div className="sys-actions">
+            <Button type="submit" loading={form.busy}>{form.busy ? 'Checking…' : 'Confirm'}</Button>
+            <Button variant="tertiary" onClick={sendCode} disabled={sending}>{sending ? 'Sending…' : 'Send a new code'}</Button>
           </div>
         </form>
       )}

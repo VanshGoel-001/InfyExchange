@@ -9,5 +9,7 @@ import './styles/shell.css';
 import './styles/browse.css';
 import './styles/pages.css';
 import './styles/night.css';
+import './styles/forms.css';
+import './styles/auth.css';
 
 createRoot(document.getElementById('root')).render(<App/>);

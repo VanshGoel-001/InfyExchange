@@ -1,8 +1,9 @@
 import { useLayoutEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { Button, Icon } from './ui/index.js';
 import { useOnline } from '../hooks/useOnline';
 import { abortPendingReads } from '../services/api';
-import { NO_ACCESS_MESSAGE, OFFLINE_MESSAGE } from '../utils/messages';
+import { OFFLINE_MESSAGE } from '../utils/messages';
 
 // Leaving a page cancels the reads it still had waiting. (A layout effect, so it runs before the new page starts its own.)
 export function RouteWatcher() {
@@ -19,6 +20,7 @@ export function OfflineBanner() {
   if (online) return null;
   return (
     <p className="offline-banner" role="status">
+      <Icon name="alert" size={16} />
       {OFFLINE_MESSAGE}
     </p>
   );
@@ -27,13 +29,11 @@ export function OfflineBanner() {
 // Shown when someone is logged in but may not see a page (for example Admin without the admin role).
 export function NoAccess() {
   return (
-    <>
-      <main className="wide">
-        <div className="page-status">
-          <p role="alert">{NO_ACCESS_MESSAGE}</p>
-          <Link className="outline" to="/">Go to home</Link>
-        </div>
-      </main>
-    </>
+    <main className="sys">
+      <span className="sys-icon is-warning"><Icon name="lock" size={24} /></span>
+      <h1>Admins only</h1>
+      <p>Your account can't open this page. If you think that's wrong, ask an admin.</p>
+      <Button variant="secondary" to="/">Go to home</Button>
+    </main>
   );
 }

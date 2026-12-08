@@ -1,26 +1,27 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Field, FormError, PasswordInput } from '../components/Ui';
+import Logo from '../components/shell/Logo';
+import { Banner, Button } from '../components/ui/index.js';
 import { useForm } from '../hooks/useForm';
 import { api, safe } from '../services/api';
 import { failureCopy } from '../utils/messages';
 import { LIMITS, validateForgot, validateReset } from '../utils/validate';
+import logoSvg from '../assets/InfyExchange-logo-v2.svg';
 
-/**
- * Forgotten password: the email first, then the 6-digit code and a new password on the same page.
- * Nothing secret is ever in the address bar.
- */
-export function ForgotPasswordPage() {
+function Steps({ step }) {
+  return (
+    <>
+      <div className="au-steps" aria-hidden="true"><span className="is-done" /><span className={step === 2 ? 'is-done' : ''} /></div>
+      <span className="au-step">STEP {step} OF 2</span>
+    </>
+  );
+}
+
+// Keyed by the address, so choosing a different email starts this step empty.
+function CodeStep({ email, onBack }) {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const ask = useForm({ email: '' }, validateForgot, ['email']);
   const reset = useForm({ code: '', new_password: '', confirm: '' }, validateReset, ['code', 'new_password', 'confirm']);
-
-  const sendCode = ask.handleSubmit(async (values) => {
-    const address = values.email.trim().toLowerCase();
-    await api.forgotPassword(address);
-    setEmail(address);
-  });
 
   const save = reset.handleSubmit(async (values) => {
     await api.resetPassword({ email, code: values.code.trim(), new_password: values.new_password });
@@ -28,47 +29,61 @@ export function ForgotPasswordPage() {
   });
 
   return (
-    <>
-      <div className="auth">
-        <section>
-          <h1>Forgot your password?</h1>
-          <p>We will email you a 6-digit code to choose a new one.</p>
-        </section>
+    <form className="au-card" onSubmit={save} noValidate>
+      <Steps step={2} />
+      <h1>Enter the code</h1>
+      <p>If <b>{email}</b> has an account, a code is on its way. Check your inbox and the spam folder. It works for 10 minutes.</p>
+      <Field label="6-digit code" error={reset.error('code')}>
+        <input {...reset.bind('code')} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
+      </Field>
+      <Field label="New password" error={reset.error('new_password')} hint="At least 8 characters, with a letter and a number.">
+        <PasswordInput {...reset.bind('new_password')} autoComplete="new-password" maxLength={LIMITS.password[1]} />
+      </Field>
+      <Field label="Type it again" error={reset.error('confirm')}>
+        <PasswordInput {...reset.bind('confirm')} autoComplete="new-password" maxLength={LIMITS.password[1]} />
+      </Field>
+      <FormError failure={reset.failure} onRetry={reset.resubmit}>{reset.formError}</FormError>
+      <Button type="submit" size="lg" fullWidth loading={reset.busy}>{reset.busy ? 'Saving…' : 'Change password'}</Button>
+      <p className="au-back"><button type="button" className="link-button" onClick={onBack}>Use a different email</button></p>
+    </form>
+  );
+}
 
+/**
+ * Forgotten password: the email first, then the 6-digit code and a new password on the same page.
+ * Nothing secret is ever in the address bar.
+ */
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState('');
+  const ask = useForm({ email: '' }, validateForgot, ['email']);
+
+  const sendCode = ask.handleSubmit(async (values) => {
+    const address = values.email.trim().toLowerCase();
+    await api.forgotPassword(address);
+    setEmail(address);
+  });
+
+  return (
+    <main className="au-center">
+      <Logo />
+      <div className="au-stage">
         {!email ? (
-          <form className="auth-card" onSubmit={sendCode} noValidate>
-            <h2>Reset your password</h2>
+          <form className="au-card" onSubmit={sendCode} noValidate>
+            <Steps step={1} />
+            <h1>Reset your password</h1>
+            <p>Enter the email you signed up with. We'll send a 6-digit code.</p>
             <Field label="Email" error={ask.error('email')}>
               <input {...ask.bind('email')} type="email" autoComplete="email" />
             </Field>
             <FormError failure={ask.failure} onRetry={ask.resubmit}>{ask.formError}</FormError>
-            <button className="primary auth-submit" disabled={ask.busy} aria-busy={ask.busy}>{ask.busy ? 'Sending…' : 'Email me a code'}</button>
-            <p className="switch"><Link to="/login">Back to login</Link></p>
+            <Button type="submit" size="lg" fullWidth loading={ask.busy}>{ask.busy ? 'Sending…' : 'Email me a code'}</Button>
+            <p className="au-back">Remembered it? <Link to="/login">Back to log in</Link></p>
           </form>
         ) : (
-          <form className="auth-card" onSubmit={save} noValidate>
-            <h2>Enter the code</h2>
-            <p className="form-lead">
-              If <b>{email}</b> has an account, a code is on its way. Check your inbox and the spam folder. It works for 10 minutes.
-            </p>
-            <Field label="6-digit code" error={reset.error('code')}>
-              <input {...reset.bind('code')} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
-            </Field>
-            <Field label="New password" error={reset.error('new_password')} hint="At least 8 characters, with a letter and a number.">
-              <PasswordInput {...reset.bind('new_password')} autoComplete="new-password" maxLength={LIMITS.password[1]} />
-            </Field>
-            <Field label="Type it again" error={reset.error('confirm')}>
-              <PasswordInput {...reset.bind('confirm')} autoComplete="new-password" maxLength={LIMITS.password[1]} />
-            </Field>
-            <FormError failure={reset.failure} onRetry={reset.resubmit}>{reset.formError}</FormError>
-            <button className="primary auth-submit" disabled={reset.busy} aria-busy={reset.busy}>{reset.busy ? 'Saving…' : 'Change password'}</button>
-            <p className="switch">
-              <button type="button" className="link-button" onClick={() => setEmail('')}>Use a different email</button>
-            </p>
-          </form>
+          <CodeStep key={email} email={email} onBack={() => setEmail('')} />
         )}
       </div>
-    </>
+    </main>
   );
 }
 
@@ -85,23 +100,28 @@ export function UnsubscribePage() {
   };
 
   return (
-    <>
-      <main className="wide">
-        <div className="page-status">
-          <h1>Daily email</h1>
-          {state.done ? (
-            <p role="status">You will no longer get the daily email. You can turn it back on from your profile.</p>
-          ) : (
+    <main className="au-center">
+      <div className="au-stage">
+        <div className="sys">
+          <img src={logoSvg} alt="InfyExchange" width="56" height="56" />
+          <h1>Stop the daily digest?</h1>
+          <p>You'll still get emails about your own enquiries and deals. You can turn the digest back on in Settings.</p>
+          {!state.done && (
+            <div className="sys-actions">
+              <Button onClick={stop} loading={state.busy} disabled={!token}>{state.busy ? 'Stopping…' : 'Stop these emails'}</Button>
+              <Button variant="tertiary" to="/">Keep them</Button>
+            </div>
+          )}
+          {state.done && (
             <>
-              <p>Stop the daily email about new listings?</p>
-              <button type="button" className="primary" onClick={stop} disabled={state.busy || !token}>{state.busy ? 'Stopping…' : 'Stop these emails'}</button>
-              {!token && <p role="alert" className="error">This link is not complete. You can turn the emails off from your profile.</p>}
-              {state.problem && <p role="alert" className="error">{state.problem}</p>}
+              <Banner tone="success" title="Done">You will no longer get the daily email.</Banner>
+              <Button variant="secondary" to="/">Go to home</Button>
             </>
           )}
-          <Link className="outline" to="/">Go to home</Link>
+          {!token && <Banner tone="danger">This link is not complete. You can turn the emails off from your profile.</Banner>}
+          {state.problem && <Banner tone="danger">{state.problem}</Banner>}
         </div>
-      </main>
-    </>
+      </div>
+    </main>
   );
 }

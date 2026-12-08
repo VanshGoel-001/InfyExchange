@@ -1,0 +1,50 @@
+/* The shared form controls (Field, PasswordInput, PhoneField, FormError, VerifyEmail) and the old button
+   classes, in the design system's tokens. Scoped to the app shell so it outranks the legacy stylesheet. */
+
+.ix-app .form-field { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; min-width: 0; }
+.ix-app .field-label { font: 700 14px/20px var(--font-sans); color: var(--text-primary); }
+.ix-app .field-label abbr { color: var(--danger-text); text-decoration: none; }
+.ix-app .field-hint { font: 400 13px/18px var(--font-sans); color: var(--text-secondary); margin: 0; }
+.ix-app .field-error { font: 500 14px/20px var(--font-sans); color: var(--danger-text); margin: 0; }
+
+.ix-app .form-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.ix-app .form-field textarea,
+.ix-app .form-field select {
+  width: 100%; box-sizing: border-box; min-height: 48px; margin: 0; padding: 0 var(--space-4);
+  border: 1px solid var(--line-control); border-radius: var(--radius-md);
+  background: var(--surface-card); color: var(--text-primary); font: 400 16px/24px var(--font-sans);
+}
+.ix-app .form-field textarea { padding: var(--space-3) var(--space-4); min-height: 112px; resize: vertical; }
+.ix-app .form-field input::placeholder, .ix-app .form-field textarea::placeholder { color: var(--text-tertiary); }
+.ix-app .form-field.has-error input, .ix-app .form-field.has-error textarea, .ix-app .form-field.has-error select { border-color: var(--danger-text); }
+
+.ix-app .input-wrap { position: relative; display: flex; align-items: center; }
+.ix-app .input-wrap input { padding-right: 52px !important; }
+.ix-app .input-wrap .eye { position: absolute; right: 2px; width: var(--target-min); height: var(--target-min); border: 0; background: transparent; color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: var(--radius-md); }
+
+.ix-app .phone-input { display: flex; align-items: center; gap: var(--space-2); border: 0; background: transparent; padding: 0; position: relative; }
+.ix-app .phone-input > span { background: var(--surface-sunken); color: var(--text-primary); border: 0; border-radius: var(--radius-md); padding: 0 var(--space-3); min-height: 48px; display: inline-flex; align-items: center; font-weight: 600; }
+.ix-app .phone-ok { position: absolute; right: var(--space-3); color: var(--success-fg); }
+
+.ix-app .primary, .ix-app .outline, .ix-app button.danger, .ix-app a.danger {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); box-sizing: border-box;
+  min-height: var(--target-min); padding: 0 var(--space-5); border: 1px solid transparent; border-radius: var(--radius-md);
+  font: 600 14px/20px var(--font-sans); text-decoration: none; cursor: pointer;
+}
+.ix-app .primary { background: var(--brand); color: var(--text-on-brand); }
+.ix-app .primary:hover { background: var(--brand-hover); color: var(--text-on-brand); }
+.ix-app .outline { background: var(--surface-card); color: var(--text-brand); border-color: var(--line-control); }
+.ix-app .outline:hover { background: var(--brand-subtle); }
+.ix-app button.danger, .ix-app a.danger { background: var(--danger-solid); color: var(--text-on-danger); }
+.ix-app .primary:disabled, .ix-app .outline:disabled, .ix-app button.danger:disabled { background: var(--surface-sunken); color: var(--text-disabled); border-color: var(--line-subtle); cursor: not-allowed; }
+.ix-app .link-button { border: 0; background: transparent; color: var(--text-brand); font: 600 14px/20px var(--font-sans); cursor: pointer; min-height: var(--target-min); padding: 0 var(--space-1); }
+
+.ix-app .error { background: var(--danger-bg); color: var(--danger-fg); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin: 0; font: 500 14px/20px var(--font-sans); }
+.ix-app .flash { background: var(--success-bg); color: var(--success-fg); border: 0; border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); font: 500 14px/20px var(--font-sans); }
+.ix-app .inline-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); background: var(--danger-bg); color: var(--danger-fg); border: 0; border-radius: var(--radius-md); padding: var(--space-2) var(--space-4); margin: var(--space-2) 0; font: 500 14px/20px var(--font-sans); }
+.ix-app .inline-error .link-button { color: var(--danger-fg); text-decoration: underline; }
+.ix-app .error-ref { border: 0; background: transparent; color: inherit; font: 400 12px/16px ui-monospace, Consolas, monospace; cursor: pointer; }
+.ix-app .page-status { text-align: center; padding: var(--space-12) var(--space-4); color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; gap: var(--space-3); }
+
+/* Offline: a dark strip under the bar, as on the system artboard. */
+.ix-app .offline-banner { position: static; display: flex; align-items: center; justify-content: center; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); background: var(--stone-900); color: var(--stone-50); border: 0; border-radius: 0; font: 500 14px/20px var(--font-sans); }

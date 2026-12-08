@@ -13,6 +13,7 @@ export const pageKind = (pathname) => {
   if (/^\/listings\/\d+$/.test(pathname)) return 'listing';
   if (pathname === '/needs') return 'requests';
   if (pathname === '/night') return 'night';
+  if (['/login', '/register', '/forgot-password', '/unsubscribe'].includes(pathname)) return 'auth';
   return 'other';
 };
 
@@ -21,8 +22,8 @@ export const pageKind = (pathname) => {
 export default function AppShell() {
   const { pathname } = useLocation();
   const kind = pageKind(pathname);
-  // Night Cravings has its own header, footer and order bar.
-  const own = kind === 'night';
+  // Night Cravings and the sign-in screens are full pages without the usual bar and footer.
+  const own = kind === 'night' || kind === 'auth';
   return (
     <div className="ix-app" data-page={kind}>
       <a className="ix-skip" href="#content">Skip to content</a>

@@ -63,7 +63,9 @@ export function useForm(initial, validate, fieldNames = Object.keys(initial), { 
 
     const first = Object.keys(problems)[0];
     if (first) {
-      form?.elements[first]?.focus();
+      // A group of radio buttons is a list, not an element: focus its first button.
+      const field = form?.elements[first];
+      (field && !field.focus ? field[0] : field)?.focus();
       return;
     }
 
