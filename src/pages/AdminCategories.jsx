@@ -4,6 +4,7 @@ import { CategorySheet } from '../components/CategoryPicker';
 import { InlineError } from '../components/Section';
 import { useAuth } from '../context/AuthContext';
 import { useLoad } from '../hooks/useLoad';
+import { useDialogs } from '../hooks/useDialogs';
 import { api, toFailure } from '../services/api';
 import { failureCopy } from '../utils/messages';
 import { ICON_KEYS, iconComponent } from '../utils/categoryIcons';
@@ -75,6 +76,7 @@ function Editor({ row, mains, parentId, onSave, onCancel, busy }) {
 
 /** The Categories tab: every main category with its subcategories, searchable, with counts. */
 export default function AdminCategories() {
+  const dialogs = useDialogs();
   const { token } = useAuth();
   const load = useLoad(() => api.adminCategories(token), [token]);
   const [term, setTerm] = useState('');
@@ -187,17 +189,18 @@ export default function AdminCategories() {
       ))}
       {rows && !groups.length && <p className="empty">No categories match.</p>}
 
+      {dialogs.element}
       {merging && (
         <CategorySheet
           kind="LISTING"
           title={`Move everything in “${merging.label}” to…`}
           onClose={() => setMerging(null)}
-          onPick={(slug) => {
+          onPick={async (slug) => {
             const target = rows.find((row) => row.slug === slug);
             const source = merging;
             setMerging(null);
             if (!target || target.id === source.id) return;
-            if (!window.confirm(`Move ${source.listings} listings and ${source.needs} needs from “${source.label}” to “${target.label}”, then hide “${source.label}”?`)) return;
+            if (!(await dialogs.confirm(`Move ${source.listings} listings and ${source.needs} needs from “${source.label}” to “${target.label}”, then hide “${source.label}”?`))) return;
             run(() => api.adminMergeCategory(source.id, target.id, token), `“${source.label}” was merged into “${target.label}”.`);
           }}
         />

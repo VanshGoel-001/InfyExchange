@@ -14,5 +14,6 @@ import './styles/auth.css';
 import './styles/inbox.css';
 import './styles/posting.css';
 import './styles/me.css';
+import './styles/admin.css';
 
 createRoot(document.getElementById('root')).render(<App/>);

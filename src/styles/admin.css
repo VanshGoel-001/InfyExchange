@@ -1,0 +1,66 @@
+/* Admin console (artboard 20). The tables keep their markup; this gives them the design's tokens. */
+.ad { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 100vh; width: 100%; }
+.ad-side { position: sticky; top: 0; height: 100vh; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-3); background: var(--surface-sunken); border-right: 1px solid var(--line-subtle); }
+.ad-brand { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); }
+.ad-brand .ix-logo span { display: none; }
+.ad-brand b { font: 700 17px/24px var(--font-sans); }
+.ix-app .ad-nav { display: flex; flex-direction: column; gap: 2px; height: auto; margin: 0; }
+.ix-app .ad-nav a { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-min); padding: 0 var(--space-3); border-radius: var(--radius-md); color: var(--text-secondary); text-decoration: none; font: 600 14px/20px var(--font-sans); border: 0; }
+.ix-app .ad-nav a svg { width: 18px; height: 18px; flex: none; }
+.ix-app .ad-nav a span { flex: 1; }
+.ix-app .ad-nav a:hover { background: var(--surface-card); }
+.ix-app .ad-nav a[aria-current="page"] { background: var(--surface-card); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+.ad-nav em { min-width: 20px; border-radius: var(--radius-pill); background: var(--warning-bg); color: var(--warning-fg); font: 700 11px/20px var(--font-sans); font-style: normal; text-align: center; }
+.ad-back { margin-top: auto; padding: 0 var(--space-2); min-height: var(--target-min); display: inline-flex; align-items: center; color: var(--text-brand); font: 600 14px/20px var(--font-sans); text-decoration: none; }
+.ad-main { padding: var(--space-6) var(--space-8) var(--space-16); min-width: 0; }
+.ad-main > h1 { margin: 0 0 var(--space-5); font: 600 30px/36px var(--font-display); }
+
+.ad-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.ad-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--space-5); border: 1px solid var(--line-subtle); border-radius: var(--radius-lg); background: var(--surface-card); color: var(--text-primary); text-align: left; cursor: pointer; font: inherit; }
+.ad-tile:disabled { cursor: default; }
+.ad-tile:not(:disabled):hover { box-shadow: var(--shadow-sm); }
+.ad-tile b { font: 700 28px/32px var(--font-sans); }
+.ad-tile span { color: var(--text-secondary); font: 400 14px/20px var(--font-sans); }
+.ad-tile small { color: var(--text-tertiary); font: 400 12px/16px var(--font-sans); }
+.ad-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--space-4); align-items: start; }
+.ad-attention { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--target-min); border: 0; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; font: 400 15px/20px var(--font-sans); padding: 0; }
+.ad-attention > span { display: inline-flex; align-items: center; gap: var(--space-1); padding: 4px var(--space-2); border-radius: var(--radius-sm); font: 600 13px/16px var(--font-sans); }
+.ad-attention svg { width: 16px; height: 16px; }
+.ad-attention.is-danger > span { background: var(--danger-bg); color: var(--danger-fg); }
+.ad-attention.is-warning > span { background: var(--warning-bg); color: var(--warning-fg); }
+.ad-attention.is-info > span { background: var(--info-bg); color: var(--info-fg); }
+
+/* Cards, tables and controls */
+.ix-app .ad .panel { background: var(--surface-card); border: 1px solid var(--line-subtle); border-radius: var(--radius-lg); box-shadow: none; padding: var(--space-5); margin: 0 0 var(--space-4); color: var(--text-primary); }
+.ix-app .ad .panel h2, .ix-app .ad .panel h3 { color: var(--text-primary); margin-top: 0; }
+.ix-app .ad .recent ul { list-style: none; margin: 0; padding: 0; }
+.ix-app .ad .recent li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--line-subtle); font-size: 14px; }
+.ix-app .ad .recent-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.ix-app .ad small, .ix-app .ad time, .ix-app .ad .form-lead, .ix-app .ad .empty { color: var(--text-secondary); }
+.ix-app .ad .table-head, .ix-app .ad .table-row, .ix-app .ad .member { border-color: var(--line-subtle); color: var(--text-primary); background: transparent; }
+.ix-app .ad .table-head { color: var(--text-tertiary); }
+.ix-app .ad input:not([type="checkbox"]):not([type="radio"]), .ix-app .ad select, .ix-app .ad textarea { min-height: var(--target-min); box-sizing: border-box; border: 1px solid var(--line-control); border-radius: var(--radius-md); background: var(--surface-card); color: var(--text-primary); padding: 0 var(--space-3); font: 400 15px/20px var(--font-sans); }
+.ix-app .ad .filter-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ix-app .ad .filter-chips button { min-height: var(--target-min); padding: 0 var(--space-4); border: 1px solid var(--line-control); border-radius: var(--radius-pill); background: var(--surface-card); color: var(--text-primary); font: 500 14px/20px var(--font-sans); cursor: pointer; }
+.ix-app .ad .filter-chips button.active { background: var(--brand-subtle); border-color: var(--brand); color: var(--text-brand); font-weight: 700; }
+.ix-app .ad .button-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ix-app .ad .compact { min-height: var(--target-min); padding: 0 var(--space-3); }
+.ix-app .ad .ad-more { margin-top: var(--space-3); }
+.ad-court-form { display: flex; flex-direction: column; gap: var(--space-3); max-width: 520px; margin: var(--space-3) 0 var(--space-5); padding: var(--space-4); border: 1px solid var(--line-subtle); border-radius: var(--radius-lg); }
+.ad-court-form h3 { margin: 0; }
+.ad-court-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.ad-court-form legend { padding: 0; margin-bottom: var(--space-2); font: 400 13px/18px var(--font-sans); color: var(--text-secondary); }
+.ad-court-form fieldset label { display: flex; align-items: center; gap: var(--space-3); }
+.ad-court-form fieldset label span { width: 36px; font: 600 13px/16px var(--font-sans); }
+.ad-court-form fieldset input { flex: 1; min-width: 0; }
+.cd p { white-space: pre-line; }
+
+@media (max-width: 899px) {
+  .ad { grid-template-columns: minmax(0, 1fr); }
+  .ad-side { position: static; height: auto; flex-direction: column; gap: var(--space-2); border-right: 0; border-bottom: 1px solid var(--line-subtle); }
+  .ix-app .ad-nav { flex-direction: row; overflow-x: auto; }
+  .ix-app .ad-nav a { flex: none; }
+  .ad-back { margin-top: 0; }
+  .ad-main { padding: var(--space-4) var(--space-4) var(--space-8); }
+  .ad-columns { grid-template-columns: minmax(0, 1fr); }
+}

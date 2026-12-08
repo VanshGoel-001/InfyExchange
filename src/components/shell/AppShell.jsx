@@ -13,6 +13,7 @@ export const pageKind = (pathname) => {
   if (/^\/listings\/\d+$/.test(pathname)) return 'listing';
   if (pathname === '/needs') return 'requests';
   if (pathname === '/night') return 'night';
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return 'admin';
   if (pathname === '/listings/new' || pathname === '/needs/new') return 'post';
   if (pathname === '/inbox') return 'inbox';
   if (pathname.startsWith('/inbox/')) return 'chat';
@@ -26,9 +27,9 @@ export default function AppShell() {
   const { pathname } = useLocation();
   const kind = pageKind(pathname);
   // Moving between conversations must not remount the inbox.
-  const boundary = pathname.startsWith('/inbox') ? '/inbox' : pathname;
+  const boundary = pathname.startsWith('/inbox') ? '/inbox' : pathname.startsWith('/admin') ? '/admin' : pathname;
   // Night Cravings, posting and the sign-in screens are full pages without the usual bar and footer.
-  const own = kind === 'night' || kind === 'auth' || kind === 'post';
+  const own = kind === 'night' || kind === 'auth' || kind === 'post' || kind === 'admin';
   return (
     <div className="ix-app" data-page={kind}>
       <a className="ix-skip" href="#content">Skip to content</a>

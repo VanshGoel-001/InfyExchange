@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Check, Copy, Flag, Inbox, LayoutDashboard, Mail, MapPin, Megaphone, Package, ScrollText, Tags, Trash2, Users } from 'lucide-react';
-import { AccountLayout } from '../components/Layout';
-import { Banner, Pill } from '../components/Ui';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Check, Clock, Copy, Flag, LayoutDashboard, Mail, MapPin, Megaphone, Package, ScrollText, Tags, Trash2, Users, Utensils } from 'lucide-react';
+import { Pill } from '../components/Ui';
+import Logo from '../components/shell/Logo';
+import { useDialogs } from '../hooks/useDialogs';
+import AdminFoodCourts from './AdminFoodCourts';
 import { useAuth } from '../context/AuthContext';
 import { api, safe, toFailure } from '../services/api';
 import { InlineError, SectionBoundary } from '../components/Section';
@@ -11,7 +13,6 @@ import { categoryLabel } from '../utils/categories';
 import AdminCategories from './AdminCategories';
 import AdminListingReports from './AdminListingReports';
 import {
-  INTEREST_STATUSES,
   LISTING_STATUSES,
   LISTING_TYPES,
   NEED_STATUSES,
@@ -28,10 +29,11 @@ const TABS = [
   ['overview', 'Overview', LayoutDashboard],
   ['users', 'Members', Users],
   ['listings', 'Listings', Package],
-  ['needs', 'Needs', Megaphone],
+  ['needs', 'Requests', Megaphone],
   ['categories', 'Categories', Tags],
   ['removals', 'Removed', Trash2],
   ['areas', 'Pickup areas', MapPin],
+  ['courts', 'Food courts', Utensils],
   ['reports', 'Reports', Flag],
   ['emails', 'Failed emails', Mail],
   ['audit', 'Admin log', ScrollText],
@@ -50,7 +52,13 @@ const LOG_ACTIONS = {
   UPDATE_USER: 'Changed a member',
   UPDATE_LISTING_STATUS: 'Changed a listing’s availability',
   DELETE_LISTING: 'Deleted a listing',
-  DELETE_NEED: 'Deleted a need',
+  DELETE_NEED: 'Deleted a request',
+  CREATE_CATEGORY: 'Added a category',
+  UPDATE_CATEGORY: 'Changed a category',
+  MERGE_CATEGORY: 'Merged two categories',
+  DECIDE_LISTING_REPORT: 'Decided a listing report',
+  CREATE_FOOD_COURT: 'Added a food court',
+  UPDATE_FOOD_COURT: 'Changed a food court',
   CREATE_PICKUP_AREA: 'Added a pickup area',
   UPDATE_PICKUP_AREA: 'Changed a pickup area',
   RETRY_EMAIL: 'Retried a failed email',
@@ -66,7 +74,8 @@ function describeLog(log) {
     return log.details || '';
   }
   if (!details) return '';
-  if (log.action === 'CREATE_PICKUP_AREA') return details.name;
+  if (log.action === 'CREATE_PICKUP_AREA' || log.action === 'CREATE_FOOD_COURT') return details.name;
+  if (log.action === 'UPDATE_FOOD_COURT') return details.court;
   if (log.action === 'UPDATE_PICKUP_AREA') {
     const changes = Object.entries(details.changes || {}).map(([field, change]) => {
       if (field === 'name') return `renamed from “${change.old}”`;
@@ -76,6 +85,7 @@ function describeLog(log) {
     return [details.area, ...changes].filter(Boolean).join(' · ');
   }
   const parts = [];
+  if (details.label) parts.push(`“${details.label}”`);
   if (details.title) parts.push(`“${details.title}”`);
   if (details.reason) parts.push(`Reason: ${details.reason}`);
   if (details.email) parts.push(details.email);
@@ -84,7 +94,7 @@ function describeLog(log) {
   if (details.old_status || details.new_status) {
     parts.push(`${labelOf(LISTING_STATUSES, details.old_status)} → ${labelOf(LISTING_STATUSES, details.new_status)}`);
   }
-  for (const [field, change] of Object.entries(details.changes || {})) {
+  for (const [field, change] of Object.entries(log.action === 'UPDATE_USER' ? details.changes || {} : {})) {
     const name = field === 'is_active' ? (change.to ? 'Reactivated' : 'Deactivated') : change.to ? 'Made admin' : 'Admin removed';
     parts.push(name);
   }
@@ -129,7 +139,12 @@ function Skeleton({ rows = 4 }) {
 export default function AdminPage() {
   const { user, token } = useAuth();
   const navigate = useNavigate();
-  const [tab, setTab] = useState('overview');
+  const params = useParams();
+  const tab = TABS.some(([key]) => key === params.tab) ? params.tab : 'overview';
+  const setTab = (name) => navigate(`/admin/${name}`);
+  const dialogs = useDialogs();
+  // What was searched for, which is not always what is in the box (FND-034).
+  const [submitted, setSubmitted] = useState('');
   const [stats, setStats] = useState(null);
   const [recent, setRecent] = useState(null);
   const [recentFailure, setRecentFailure] = useState(null);
@@ -145,19 +160,20 @@ export default function AdminPage() {
   const [recategorise, setRecategorise] = useState(null);
 
   useEffect(() => {
-    if (user && !user.is_admin) navigate('/profile', { replace: true });
+    if (user && !user.is_admin) navigate('/me', { replace: true });
   }, [user, navigate]);
 
   // `term` and `filter` are passed in so a tab switch can load straight away without waiting for state to settle.
-  const loadTab = async (name = tab, term = searchTerm, filter = filters[name]) => {
+  const loadTab = async (name = tab, term = submitted, filter = filters[name], skip = 0) => {
     const query = {};
+    if (skip) query.skip = skip;
     if (term.trim()) query.search = term.trim();
     if (name === 'listings' && filter === 'review') query.review = 'due';
     else if (filter) query[{ users: 'status', removals: 'reason' }[name] ?? 'status_filter'] = filter;
     const params = Object.keys(query).length ? query : null;
     setError(null);
-    // The Categories tab loads and refreshes itself.
-    if (name === 'categories') return;
+    // The Categories and Food courts tabs load and refresh themselves.
+    if (name === 'categories' || name === 'courts') return;
     if (name === 'overview') {
       // The counts and the latest log entries are separate requests: one failing must not hide the other.
       const [overview, log] = await Promise.all([safe(api.adminStats(token)), safe(api.adminAuditLogs({ limit: 5 }, token))]);
@@ -179,13 +195,14 @@ export default function AdminPage() {
         needs: () => api.adminNeeds(params, token),
         removals: () => api.adminRemovals(params, token),
         areas: () => api.adminPickupAreas(token),
-        reports: () => api.adminReports(token),
-        emails: () => api.adminFailedEmails(token),
-        audit: () => api.adminAuditLogs(null, token),
+        reports: () => api.adminReports(token, params),
+        emails: () => api.adminFailedEmails(token, params),
+        audit: () => api.adminAuditLogs(params, token),
       }[name]()
     );
     if (result.aborted) return;
-    if (result.ok) setRows((current) => ({ ...current, [name]: result.data }));
+    // A further page is added to what is already shown.
+    if (result.ok) setRows((current) => ({ ...current, [name]: skip ? { ...result.data, items: [...current[name].items, ...result.data.items] } : result.data }));
     else setError(result.error);
   };
 
@@ -194,13 +211,30 @@ export default function AdminPage() {
     setError(null);
     setNotice('');
     setSearchTerm('');
+    setSubmitted('');
     loadTab(tab, '', filters[tab]);
   }, [tab, token]);
 
-  // Keep the chosen tab in view when the row of tabs has to scroll sideways.
+  // The numbers beside "Reports" and "Failed emails" in the side menu.
   useEffect(() => {
-    document.querySelector('.tabs button.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!token || !user?.is_admin) return;
+    safe(api.adminStats(token)).then((result) => result.ok && setStats(result.data));
+  }, [token, tab]);
+
+  // Keep the chosen section in view when the menu has to scroll sideways.
+  useEffect(() => {
+    document.querySelector('.ad-nav [aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [tab]);
+
+  const search = (name) => {
+    setSubmitted(searchTerm);
+    loadTab(name, searchTerm);
+  };
+  const more = (name) => rows[name]?.items?.length < rows[name]?.total && (
+    <button type="button" className="outline ad-more" onClick={() => loadTab(name, submitted, filters[name], rows[name].items.length)}>
+      Load more ({rows[name].items.length} of {rows[name].total})
+    </button>
+  );
 
   // Cards on the overview open the tab they count, already narrowed to what the card shows.
   const openTab = (name, filter = '') => {
@@ -210,12 +244,12 @@ export default function AdminPage() {
 
   const changeFilter = (name, value) => {
     setFilters((current) => ({ ...current, [name]: value }));
-    loadTab(name, searchTerm, value);
+    loadTab(name, submitted, value);
   };
 
   // One place for "confirm, call the API, say what happened, refresh".
   const act = async ({ id, confirm, call, done, reload }) => {
-    if (confirm && !window.confirm(confirm)) return;
+    if (confirm && !(await dialogs.confirm(confirm))) return false;
     setBusyId(id);
     setError(null);
     setNotice('');
@@ -223,8 +257,10 @@ export default function AdminPage() {
       await call();
       setNotice(done);
       await loadTab(reload);
+      return true;
     } catch (err) {
       setError(toFailure(err));
+      return false;
     } finally {
       setBusyId(null);
     }
@@ -271,22 +307,14 @@ export default function AdminPage() {
     });
 
   // A removal has to say why: the owner is shown this text, and it is kept in the Admin log and the Removed tab.
-  const askReason = (what) => {
-    const answer = window.prompt(`Why are you deleting ${what} for good?
+  const askReason = (what) => dialogs.prompt(
+    `Why are you deleting ${what} for good?\nThe owner will be shown this reason. It is also recorded in the Admin log.`,
+    '',
+    { min: 3, max: 200, confirmLabel: 'Delete', tone: 'danger' }
+  );
 
-The owner will be shown this reason. It is also recorded in the Admin log.`, '');
-    if (answer === null) return null;
-    const reason = answer.trim();
-    if (reason.length < 3 || reason.length > 200) {
-      setNotice('');
-      setError({ kind: 'invalid', message: 'Give a reason of 3 to 200 characters. Nothing was deleted.' });
-      return null;
-    }
-    return reason;
-  };
-
-  const removeListing = (item) => {
-    const reason = askReason(`“${item.title}”`);
+  const removeListing = async (item) => {
+    const reason = await askReason(`“${item.title}”`);
     if (!reason) return undefined;
     return act({
       id: item.id,
@@ -296,8 +324,8 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
     });
   };
 
-  const removeNeed = (need) => {
-    const reason = askReason(`the need “${need.title}”`);
+  const removeNeed = async (need) => {
+    const reason = await askReason(`the request “${need.title}”`);
     if (!reason) return undefined;
     return act({
       id: need.id,
@@ -309,20 +337,21 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
 
   const addArea = async (event) => {
     event.preventDefault();
-    await act({
+    const added = await act({
       id: 'new-area',
       call: () => api.adminCreatePickupArea({ name: newArea.name, has_blocks: newArea.has_blocks }, token),
       done: `“${newArea.name.trim()}” was added.`,
       reload: 'areas',
     });
-    setNewArea({ name: '', has_blocks: false });
+    // What was typed stays if the server refused it (FND-018).
+    if (added) setNewArea({ name: '', has_blocks: false });
   };
 
   const changeArea = (area, body, done, confirm) =>
     act({ id: area.id, confirm, call: () => api.adminUpdatePickupArea(area.id, body, token), done, reload: 'areas' });
 
-  const renameArea = (area) => {
-    const name = window.prompt('New name for this pickup area. Listings already posted there will show the new name.', area.name);
+  const renameArea = async (area) => {
+    const name = await dialogs.prompt('New name for this pickup area\nListings already posted there will show the new name.', area.name, { min: 2, max: 60, confirmLabel: 'Rename' });
     if (name && name.trim() && name.trim() !== area.name) changeArea(area, { name }, `“${area.name}” is now “${name.trim()}”.`);
   };
 
@@ -351,131 +380,96 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
 
   const hasData = tab === 'overview' ? stats != null : rows[tab] != null;
 
-  const deactivated = stats ? stats.total_users - stats.active_users : 0;
+
+  const counts = { reports: stats ? stats.total_reports + stats.open_listing_reports : 0, emails: stats?.failed_emails ?? 0 };
+  const title = TABS.find(([key]) => key === tab)[1];
 
   return (
-    <AccountLayout>
-      <Banner title="Admin" subtitle="Look after members, listings and needs. Everything you change is recorded." />
-
-      {error && hasData && <InlineError error={error} context="generic" onRetry={() => setError(null)} />}
-      {notice && <p role="status" className="flash">{notice}</p>}
-
-      <div className="tabs" role="tablist" aria-label="Admin sections">
-        {TABS.map(([key, label, Icon]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>
-            <Icon aria-hidden="true" /> {label}
-          </button>
-        ))}
-      </div>
+    <div className="ad">
+      <aside className="ad-side">
+        <div className="ad-brand"><Logo /><b>Admin</b></div>
+        <nav className="ad-nav" aria-label="Admin sections">
+          {TABS.map(([key, label, Icon]) => (
+            <Link key={key} to={`/admin/${key}`} aria-current={tab === key ? 'page' : undefined}>
+              <Icon aria-hidden="true" /> <span>{label}</span>
+              {counts[key] > 0 && <em>{counts[key]}</em>}
+            </Link>
+          ))}
+        </nav>
+        <Link className="ad-back" to="/">Back to the marketplace</Link>
+      </aside>
+      <main className="ad-main">
+        <h1>{title}</h1>
+        {error && hasData && <InlineError error={error} context="generic" onRetry={() => loadTab(tab)} />}
+        {notice && <p role="status" className="flash">{notice}</p>}
 
       <SectionBoundary key={tab} name={`admin ${tab}`} context="generic">
       {tab === 'overview' && (
-        <div className="admin-overview">
+        <div className="ad-overview">
           {!stats && !error && <Skeleton rows={3} />}
-          {!stats && error && (
-            <div className="stat-grid">
-              {[['Active members', Users], ['Available listings', Package], ['Open needs', Megaphone], ['Enquiries', Inbox]].map(([label, Icon]) => (
-                <article className="stat-card" key={label}>
-                  <div className="stat-main static">
-                    <Icon aria-hidden="true" />
-                    <span>{label}</span>
-                    <b className="stat-unavailable">—</b>
-                  </div>
-                  <InlineError error={error} context="stat" compact onRetry={() => loadTab('overview')} />
-                </article>
-              ))}
-            </div>
-          )}
+          {!stats && error && <InlineError error={error} context="stat" onRetry={() => loadTab('overview')} />}
           {stats && (
             <>
-              <div className="stat-grid">
-                <article className="stat-card">
-                  <button type="button" className="stat-main" onClick={() => openTab('users', 'active')}>
-                    <Users aria-hidden="true" />
-                    <span>Active members</span>
-                    <b>{stats.active_users} of {stats.total_users}</b>
+              <div className="ad-tiles">
+                {[
+                  [stats.total_users, 'Members', () => openTab('users'), `${stats.total_users - stats.active_users} deactivated`],
+                  [stats.total_listings, 'Listings', () => openTab('listings'), `${stats.active_listings} available`],
+                  [stats.total_needs, 'Requests', () => openTab('needs'), `${stats.active_needs} open`],
+                  [stats.total_interests, 'Enquiries', null, `${stats.pending_interests} waiting`],
+                  [counts.reports, 'Open reports', () => openTab('reports')],
+                  [stats.failed_emails, 'Failed emails', () => openTab('emails')],
+                ].map(([value, label, open, extra]) => (
+                  <button type="button" key={label} className="ad-tile" onClick={open ?? undefined} disabled={!open}>
+                    <b>{value}</b>
+                    <span>{label}</span>
+                    {extra && <small>{extra}</small>}
                   </button>
-                  {deactivated > 0 ? (
-                    <button type="button" className="stat-link" onClick={() => openTab('users', 'deactivated')}>{deactivated} deactivated</button>
-                  ) : (
-                    <small>None deactivated</small>
-                  )}
-                </article>
-                <article className="stat-card">
-                  <button type="button" className="stat-main" onClick={() => openTab('listings', 'ACTIVE')}>
-                    <Package aria-hidden="true" />
-                    <span>Available listings</span>
-                    <b>{stats.active_listings} of {stats.total_listings}</b>
-                  </button>
-                  <small>{stats.total_listings - stats.active_listings} sold, lent out or unavailable</small>
-                </article>
-                <article className="stat-card">
-                  <button type="button" className="stat-main" onClick={() => openTab('needs', 'ACTIVE')}>
-                    <Megaphone aria-hidden="true" />
-                    <span>Open needs</span>
-                    <b>{stats.active_needs} of {stats.total_needs}</b>
-                  </button>
-                  <small>{stats.total_needs - stats.active_needs} fulfilled or closed</small>
-                </article>
-                <article className="stat-card">
-                  <div className="stat-main static">
-                    <Inbox aria-hidden="true" />
-                    <span>Enquiries</span>
-                    <b>{stats.total_interests}</b>
-                  </div>
-                  <ul className="stat-split">
-                    {[['ACCEPTED', stats.accepted_interests], ['PENDING', stats.pending_interests], ['REJECTED', stats.rejected_interests]].map(([status, count]) => (
-                      <li key={status}><b>{count}</b> {labelOf(INTEREST_STATUSES, status)}</li>
-                    ))}
-                  </ul>
-                </article>
+                ))}
               </div>
-
-              <section className="panel attention" aria-labelledby="attention-title">
-                <h3 id="attention-title">Needs your attention</h3>
-                {stats.total_reports + stats.failed_emails === 0 ? (
-                  <p className="all-clear"><Check aria-hidden="true" /> Nothing needs your attention right now.</p>
-                ) : (
-                  <div className="attention-row">
-                    {stats.total_reports > 0 && (
-                      <button type="button" className="attention-item" onClick={() => openTab('reports')}>
-                        <Flag aria-hidden="true" /> <b>{stats.total_reports}</b> {stats.total_reports === 1 ? 'report' : 'reports'} to review
-                      </button>
-                    )}
-                    {stats.failed_emails > 0 && (
-                      <button type="button" className="attention-item" onClick={() => openTab('emails')}>
-                        <Mail aria-hidden="true" /> <b>{stats.failed_emails}</b> {stats.failed_emails === 1 ? 'email' : 'emails'} could not be sent
-                      </button>
-                    )}
+              <div className="ad-columns">
+                <section className="panel" aria-labelledby="attention-title">
+                  <h3 id="attention-title">Needs attention</h3>
+                  {counts.reports + stats.failed_emails === 0 && <p><Check aria-hidden="true" /> Nothing needs your attention right now.</p>}
+                  {counts.reports > 0 && (
+                    <button type="button" className="ad-attention is-danger" onClick={() => openTab('reports')}>
+                      <span><Flag aria-hidden="true" /> {counts.reports} open</span> Reports waiting for a decision
+                    </button>
+                  )}
+                  {stats.failed_emails > 0 && (
+                    <button type="button" className="ad-attention is-warning" onClick={() => openTab('emails')}>
+                      <span><Mail aria-hidden="true" /> {stats.failed_emails} failed</span> Emails that did not send
+                    </button>
+                  )}
+                  <button type="button" className="ad-attention is-info" onClick={() => openTab('listings', 'review')}>
+                    <span><Clock aria-hidden="true" /> Review</span> Old listings due for a look
+                  </button>
+                </section>
+                <section className="panel recent" aria-labelledby="recent-title">
+                  <div className="recent-head">
+                    <h3 id="recent-title">Latest admin activity</h3>
+                    <button type="button" className="outline compact" onClick={() => openTab('audit')}>View all</button>
                   </div>
-                )}
-              </section>
-
-              <section className="panel recent" aria-labelledby="recent-title">
-                <div className="recent-head">
-                  <h3 id="recent-title">Latest admin activity</h3>
-                  <button type="button" className="stat-link" onClick={() => openTab('audit')}>View all</button>
-                </div>
-                {recentFailure && !recent ? (
-                  <InlineError error={recentFailure} context="generic" onRetry={() => loadTab('overview')} />
-                ) : !recent ? (
-                  <Skeleton rows={2} />
-                ) : recent.length ? (
-                  <ul>
-                    {recent.map((log) => (
-                      <li key={log.id}>
-                        <span>
-                          <b>{log.actor_name || 'Removed member'}</b> {(LOG_ACTIONS[log.action] || log.action).toLowerCase()}
-                          {describeLog(log) && <small> · {describeLog(log)}</small>}
-                        </span>
-                        <time dateTime={log.created_at}>{formatDateTime(log.created_at)}</time>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="empty">Nothing has been logged yet.</p>
-                )}
-              </section>
+                  {recentFailure && !recent ? (
+                    <InlineError error={recentFailure} context="generic" onRetry={() => loadTab('overview')} />
+                  ) : !recent ? (
+                    <Skeleton rows={2} />
+                  ) : recent.length ? (
+                    <ul>
+                      {recent.map((log) => (
+                        <li key={log.id}>
+                          <span>
+                            <b>{log.actor_name || 'Removed member'}</b> {(LOG_ACTIONS[log.action] || 'made a change').toLowerCase()}
+                            {describeLog(log) && <small> · {describeLog(log)}</small>}
+                          </span>
+                          <time dateTime={log.created_at}>{formatDateTime(log.created_at)}</time>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>Nothing has been logged yet.</p>
+                  )}
+                </section>
+              </div>
             </>
           )}
         </div>
@@ -485,7 +479,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
         <section className="panel table">
           <div className="admin-head">
             <h2>Members <small>({rows.users?.total ?? '…'})</small></h2>
-            <SearchBar value={searchTerm} onChange={setSearchTerm} onSearch={() => loadTab('users')} placeholder="Search name or email" />
+            <SearchBar value={searchTerm} onChange={setSearchTerm} onSearch={() => search('users')} placeholder="Search name or email" />
           </div>
           <FilterChips options={FILTERS.users} value={filters.users} onChange={(value) => changeFilter('users', value)} />
           {waiting('users')}
@@ -536,6 +530,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
             </ul>
           )}
           {rows.users && !rows.users.items.length && <p className="empty">No members found.</p>}
+          {more('users')}
         </section>
       )}
 
@@ -543,7 +538,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
         <section className="panel table">
           <div className="admin-head">
             <h2>Listings <small>({rows.listings?.total ?? '…'})</small></h2>
-            <SearchBar value={searchTerm} onChange={setSearchTerm} onSearch={() => loadTab('listings')} placeholder="Search listing name" />
+            <SearchBar value={searchTerm} onChange={setSearchTerm} onSearch={() => search('listings')} placeholder="Search listing name" />
           </div>
           <FilterChips options={FILTERS.listings} value={filters.listings} onChange={(value) => changeFilter('listings', value)} />
           {waiting('listings')}
@@ -579,21 +574,22 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
             </div>
           )}
           {rows.listings && !rows.listings.items.length && <p className="empty">No listings found.</p>}
+          {more('listings')}
         </section>
       )}
 
       {tab === 'needs' && (
         <section className="panel table">
           <div className="admin-head">
-            <h2>Needs <small>({rows.needs?.total ?? '…'})</small></h2>
-            <SearchBar value={searchTerm} onChange={setSearchTerm} onSearch={() => loadTab('needs')} placeholder="Search need title" />
+            <h2>Requests <small>({rows.needs?.total ?? '…'})</small></h2>
+            <SearchBar value={searchTerm} onChange={setSearchTerm} onSearch={() => search('needs')} placeholder="Search request title" />
           </div>
           <FilterChips options={FILTERS.needs} value={filters.needs} onChange={(value) => changeFilter('needs', value)} />
           {waiting('needs')}
           {rows.needs && (
             <div className="table-scroll">
               <div className="table-head" style={{ '--cols': '2fr 1.4fr .8fr 1fr .8fr' }}>
-                <span>Need and member</span><span>Category</span><span>Budget</span><span>Status</span><span>Actions</span>
+                <span>Request and member</span><span>Category</span><span>Budget</span><span>Status</span><span>Actions</span>
               </div>
               {rows.needs.items.map((n) => (
                 <div className="table-row" key={n.id} style={{ '--cols': '2fr 1.4fr .8fr 1fr .8fr' }}>
@@ -609,11 +605,13 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
               ))}
             </div>
           )}
-          {rows.needs && !rows.needs.items.length && <p className="empty">No needs found.</p>}
+          {rows.needs && !rows.needs.items.length && <p className="empty">No requests found.</p>}
+          {more('needs')}
         </section>
       )}
 
       {tab === 'categories' && <AdminCategories />}
+      {tab === 'courts' && <AdminFoodCourts />}
 
       {recategorise && (
         <CategorySheet
@@ -637,7 +635,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
         <section className="panel table">
           <div className="admin-head">
             <h2>Removed <small>({rows.removals?.total ?? '…'})</small></h2>
-            <SearchBar value={searchTerm} onChange={setSearchTerm} onSearch={() => loadTab('removals')} placeholder="Search title or owner" />
+            <SearchBar value={searchTerm} onChange={setSearchTerm} onSearch={() => search('removals')} placeholder="Search title or owner" />
           </div>
           <p className="form-lead">Listings and needs that are gone: who removed them, when and why. Kept for 90 days. Removals from before this list existed are not shown.</p>
           <FilterChips options={FILTERS.removals} value={filters.removals} onChange={(value) => changeFilter('removals', value)} />
@@ -669,6 +667,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
             </div>
           )}
           {rows.removals && !rows.removals.items.length && <p className="empty">Nothing has been removed.</p>}
+          {more('removals')}
         </section>
       )}
 
@@ -757,6 +756,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
             </div>
           )}
           {rows.reports && !rows.reports.items.length && <p className="empty">No one has been reported.</p>}
+          {more('reports')}
         </section>
       )}
 
@@ -785,6 +785,7 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
             </div>
           )}
           {rows.emails && !rows.emails.items.length && <p className="empty">No failed emails.</p>}
+          {more('emails')}
         </section>
       )}
 
@@ -801,16 +802,19 @@ The owner will be shown this reason. It is also recorded in the Admin log.`, '')
                 <div className="table-row" key={log.id} style={{ '--cols': '1.2fr 1.2fr 1.3fr 2.2fr' }}>
                   <small>{formatDateTime(log.created_at)}</small>
                   <b>{log.actor_name || 'Removed member'} <small>{log.ip_address || ''}</small></b>
-                  <span>{LOG_ACTIONS[log.action] || log.action}</span>
+                  <span>{LOG_ACTIONS[log.action] || 'Made a change'}</span>
                   <small className="wrap">{describeLog(log)}</small>
                 </div>
               ))}
             </div>
           )}
           {rows.audit && !rows.audit.items.length && <p className="empty">Nothing has been logged yet.</p>}
+          {more('audit')}
         </section>
       )}
       </SectionBoundary>
-    </AccountLayout>
+      </main>
+      {dialogs.element}
+    </div>
   );
 }
