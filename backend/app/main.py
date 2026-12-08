@@ -21,6 +21,7 @@ from app.routers import (
     needs,
     notifications,
     pickup_areas,
+    food_courts,
     users,
 )
 from app.services.cleanup import cleanup_loop
@@ -158,6 +159,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(listings.router)
 app.include_router(pickup_areas.router)
+app.include_router(food_courts.router)
 app.include_router(categories.router)
 app.include_router(interests.router)
 app.include_router(chat.router)

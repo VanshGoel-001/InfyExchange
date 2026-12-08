@@ -20,6 +20,8 @@ from app.models.interest import Interest
 from app.models.listing import Listing
 from app.models.need import Need
 from app.models.pickup_area import PickupArea
+from app.models.food_court import FoodCourt
+from app.schemas.food_court import FoodCourtAdminResponse, FoodCourtCreate, FoodCourtUpdate
 from app.models.removal import Removal
 from app.models.report import Report
 from app.models.user import User
@@ -848,6 +850,95 @@ def admin_update_pickup_area(
     db.commit()
     db.refresh(area)
     return area
+
+
+# --- Food courts ------------------------------------------------------------
+
+
+def _court_name(db: Session, name: str, except_id: int | None = None) -> str:
+    name = " ".join(name.split())
+    if len(name) < 2:
+        raise HTTPException(status_code=422, detail="name: needs at least 2 characters, not counting spaces")
+    taken = db.scalar(select(FoodCourt.id).where(func.lower(FoodCourt.name) == name.lower(), FoodCourt.id != (except_id or 0)))
+    if taken:
+        raise HTTPException(status_code=409, detail="A food court with that name already exists")
+    return name
+
+
+@router.get("/food-courts", response_model=list[FoodCourtAdminResponse])
+def admin_list_food_courts(db: Session = Depends(get_db)):
+    return db.scalars(select(FoodCourt).order_by(FoodCourt.is_active.desc(), FoodCourt.name)).all()
+
+
+@router.post("/food-courts", response_model=FoodCourtAdminResponse, status_code=201)
+def admin_create_food_court(
+    data: FoodCourtCreate,
+    request: Request,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    court = FoodCourt(
+        name=_court_name(db, data.name),
+        location=(data.location or "").strip() or None,
+        walk_minutes=data.walk_minutes,
+        note=(data.note or "").strip() or None,
+        is_active=True,
+    )
+    court.hours = data.hours
+    db.add(court)
+    db.flush()
+    log_admin_action(
+        db=db,
+        actor_id=current_admin.id,
+        action="CREATE_FOOD_COURT",
+        target_type="FOOD_COURT",
+        target_id=str(court.id),
+        ip_address=request.client.host if request.client else None,
+        details={"name": court.name},
+    )
+    db.commit()
+    db.refresh(court)
+    return court
+
+
+@router.patch("/food-courts/{court_id}", response_model=FoodCourtAdminResponse)
+def admin_update_food_court(
+    court_id: int,
+    data: FoodCourtUpdate,
+    request: Request,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    court = db.get(FoodCourt, court_id)
+    if not court:
+        raise HTTPException(status_code=404, detail="Food court not found")
+
+    changes: list[str] = []
+    for field in data.model_fields_set:
+        value = getattr(data, field)
+        # Only the optional ones may be cleared; the rest keep their value when sent as null.
+        if value is None and field not in ("location", "walk_minutes", "note"):
+            continue
+        if field == "name":
+            value = _court_name(db, value, except_id=court.id)
+        elif field in ("location", "note"):
+            value = (value or "").strip() or None
+        if value != getattr(court, field):
+            setattr(court, field, value)
+            changes.append(field)
+
+    log_admin_action(
+        db=db,
+        actor_id=current_admin.id,
+        action="UPDATE_FOOD_COURT",
+        target_type="FOOD_COURT",
+        target_id=str(court.id),
+        ip_address=request.client.host if request.client else None,
+        details={"court": court.name, "changed": changes},
+    )
+    db.commit()
+    db.refresh(court)
+    return court
 
 
 # --- Categories -------------------------------------------------------------

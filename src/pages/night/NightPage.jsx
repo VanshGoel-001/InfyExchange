@@ -11,6 +11,7 @@ import { api } from '../../services/api';
 import { CONDITIONS, formatRupees, labelOf, parseTime } from '../../utils/labels';
 import { CHEAP, CRAVINGS, SHELVES, byNearest, isSnack, stickerKind } from '../../utils/night';
 import CartDrawer from './CartDrawer';
+import FoodCourts from './FoodCourts';
 import { toggleInCart, useCart } from './cart';
 
 const PER_SHELF = 6;
@@ -224,6 +225,8 @@ export default function NightPage() {
         </div>
         <Button size="lg" variant="secondary" icon="camera" to="/listings/new">Sell a snack</Button>
       </section>
+
+      <SectionBoundary name="food courts" context="generic"><FoodCourts /></SectionBoundary>
 
       <section className="nc-sign" aria-label="No food after 5 a.m.">
         <picture>

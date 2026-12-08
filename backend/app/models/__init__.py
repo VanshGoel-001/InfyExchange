@@ -17,6 +17,7 @@ from app.models.email_code import EmailCode
 from app.models.category import Category
 from app.models.listing_report import ListingReport
 from app.models.need_offer import NeedOffer
+from app.models.food_court import FoodCourt
 
 __all__ = [
     "User",
@@ -38,4 +39,5 @@ __all__ = [
     "Category",
     "ListingReport",
     "NeedOffer",
+    "FoodCourt",
 ]

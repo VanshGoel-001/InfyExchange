@@ -96,6 +96,18 @@
 .nc-sell small { grid-column: 1; grid-row: 3; padding: var(--space-1) var(--space-8) var(--space-6); position: relative; font: 400 13px/18px var(--font-sans); color: var(--text-tertiary); }
 .nc-sell > .cm-btn { grid-column: 2; grid-row: 1 / span 3; margin-right: var(--space-8); position: relative; }
 
+/* Food courts: the fallback when nothing in the fridge appeals */
+.nc-courts { max-width: 1248px; margin: 0 auto; box-sizing: border-box; width: 100%; padding: var(--space-4) var(--space-6) var(--space-12); display: flex; flex-direction: column; gap: var(--space-4); }
+.nc-courts-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+.nc-courts-head h3 { font: 700 20px/26px var(--font-sans); }
+.nc-courts-head span { font: 400 14px/20px var(--font-sans); color: var(--text-tertiary); }
+.nc-courts ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.nc-courts li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); background: var(--surface-card); border: 1px solid var(--line-subtle); border-radius: var(--radius-lg); min-width: 0; }
+.nc-courts li div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nc-courts b { font: 600 16px/22px var(--font-sans); }
+.nc-courts li span:not(.cm-badge) { font: 400 14px/20px var(--font-sans); color: var(--text-secondary); }
+.nc-courts small { font: 400 12px/16px var(--font-sans); color: var(--text-tertiary); }
+
 /* Footer sign */
 .nc-sign { position: relative; height: 320px; background: var(--stone-900); display: flex; align-items: center; justify-content: center; overflow: hidden; margin-top: var(--space-6); }
 .nc-sign img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -130,6 +142,7 @@
 .nc-cartbar { display: none; }
 
 @media (max-width: 1023px) {
+  .nc-courts ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nc-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .nc-note { display: none; }
 }
@@ -170,6 +183,9 @@
   .nc-sell h2 { font-size: 22px; line-height: 28px; }
   .nc-sell small { padding-bottom: var(--space-2); }
   .nc-sell > .cm-btn { grid-column: 1; grid-row: 4; margin: 0 var(--space-5) var(--space-5); }
+  .nc-courts { padding: var(--space-4) var(--space-4) var(--space-8); }
+  .nc-courts ul { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .nc-courts-head { flex-direction: column; gap: 0; }
   .nc-sign { height: 240px; margin-top: var(--space-4); }
   .nc-sign div { flex-direction: column; align-items: center; gap: 0; }
   .nc-sign span { font-size: 40px; line-height: 44px; text-align: center; max-width: 5.5em; }

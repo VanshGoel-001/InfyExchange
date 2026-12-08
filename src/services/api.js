@@ -243,6 +243,7 @@ export const api = {
   listingsPage: (query) => request(`/listings?${new URLSearchParams(query)}`, { withTotal: true }),
   listingFacets: (query) => request(`/listings/facets?${new URLSearchParams(query)}`),
   pickupAreas: () => request('/pickup-areas'),
+  foodCourts: () => request('/food-courts'),
   categories: () => request('/categories'),
   listing: (id) => request(`/listings/${id}`),
   // `key` is an Idempotency-Key: the same key sent again returns the first result instead of creating a second.
@@ -311,6 +312,9 @@ export const api = {
   adminMergeCategory: (id, intoId, token) => request(`/admin/categories/${id}/merge`, { method: 'POST', body: { into_id: intoId }, token }),
   adminListingCategory: (id, category, token) => request(`/admin/listings/${id}/category`, { method: 'PATCH', body: { category }, token }),
   adminNeedCategory: (id, category, token) => request(`/admin/needs/${id}/category`, { method: 'PATCH', body: { category }, token }),
+  adminFoodCourts: (token) => request('/admin/food-courts', { token }),
+  adminCreateFoodCourt: (body, token) => request('/admin/food-courts', { method: 'POST', body, token }),
+  adminUpdateFoodCourt: (id, body, token) => request(`/admin/food-courts/${id}`, { method: 'PATCH', body, token }),
   adminPickupAreas: (token) => request('/admin/pickup-areas', { token }),
   adminCreatePickupArea: (body, token) => request('/admin/pickup-areas', { method: 'POST', body, token }),
   adminUpdatePickupArea: (id, body, token) => request(`/admin/pickup-areas/${id}`, { method: 'PATCH', body, token }),
