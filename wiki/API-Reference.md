@@ -58,6 +58,7 @@ Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json` – **availabl
 | POST | `/api/listings` | user | `create-listing` | Create listing (+ images) |
 | GET | `/api/pickup-areas` | – | `read-pickup-areas` | Active pickup areas for the item form and filter |
 | GET | `/api/listings` | – | `read-listings` | Search active listings |
+| GET | `/api/listings/facets` | – | `read-listings` | Counts per filter value for Browse |
 | GET | `/api/listings/me` | user | – | My listings (any status) |
 | GET | `/api/listings/{id}` | – | – | Listing detail |
 | PUT | `/api/listings/{id}` | owner | `action` (per user) | Change the price (the only editable field) |
@@ -213,11 +214,19 @@ Public. Only `ACTIVE`, non-expired listings.
 
 `ListingResponse` adds `pickup_area_id`, `pickup_area`, `block_no`, `owner_name`, `owner_role`, and `image_url` (the first image by lowest `id`).
 
+The response header `X-Total-Count` (exposed to the SPA through CORS) is the number of listings that match the filters, whatever `skip` and `limit` return.
+
+### `GET /api/listings/facets`
+
+Takes the same filters as `GET /api/listings` (not `sort`, `skip` or `limit`). Returns `{total, listing_types, categories, conditions, pickup_areas, price_histogram}`. Each of the four groups maps a value (type code, subcategory slug, condition code, pickup area id) to the number of active listings it would give with every *other* filter kept; values with none are absent. `price_histogram` is 16 buckets of ₹250 for sale and rent listings (the last also holds everything above ₹4,000) and ignores the price filter.
+
 ### `GET /api/listings/me` → `ListingResponse[]`
 
 Own listings in **all** statuses, including expired ones not yet cleaned up. Only `skip`/`limit`; the SPA filters client-side.
 
 ### `GET /api/listings/{id}` → `ListingDetailResponse`
+
+Besides the list fields and `images`, the detail answer has `owner_verified` (the owner confirmed their email) and `owner_joined` (when their account was made), for the owner card. No contact details.
 
 Public, and **not limited to `ACTIVE`**: `SOLD`/`RENTED`/`UNAVAILABLE` listings are still returned by ID. Returns `404 Listing has expired` only when status is `ACTIVE` and `expires_at` has passed. Includes `images: [{id, image_url}]`.
 

@@ -1,6 +1,6 @@
 # Data Model
 
-Nineteen tables, all defined with SQLAlchemy 2 declarative models in `backend/app/models/`. Revisions: `ee1edd3df3f3` initial schema (2026-10-19) → `b7c41d9e5a20` Google sign-in → `c3a8f1d27b64` enquiry deal flow, chat, notifications, blocks, reports → `d5b2e9a14c70` failed emails → `e7a3c1d94b52` pickup areas → `f2c9a6b17d34` notification actor, listing title and detail → `h4e2c9f63b17` notification expiry → `i5f3d0a74c28` idempotency keys and removal record → `j6a4e1b85d39` accounts (phone history, email codes, digest, avatars) and listing brand → `k7b5f2c96e41` categories → `l8c6a3d07f52` ranked search → `m9d7b4e18a63` listing reports and need offers.
+Nineteen tables, all defined with SQLAlchemy 2 declarative models in `backend/app/models/`. Revisions: `ee1edd3df3f3` initial schema (2026-10-19) → `b7c41d9e5a20` Google sign-in → `c3a8f1d27b64` enquiry deal flow, chat, notifications, blocks, reports → `d5b2e9a14c70` failed emails → `e7a3c1d94b52` pickup areas → `f2c9a6b17d34` notification actor, listing title and detail → `h4e2c9f63b17` notification expiry → `i5f3d0a74c28` idempotency keys and removal record → `j6a4e1b85d39` accounts (phone history, email codes, digest, avatars) and listing brand → `k7b5f2c96e41` categories → `l8c6a3d07f52` ranked search → `m9d7b4e18a63` listing reports and need offers → `n0e8c5f29b74` the Drinks subcategory (data only).
 
 ## Entity-relationship diagram
 

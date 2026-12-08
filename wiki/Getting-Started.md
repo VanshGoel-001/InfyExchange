@@ -20,6 +20,17 @@ docker compose up -d
 
 This runs `postgres:17-alpine` as `infyexchange-postgres-dev`, bound to `127.0.0.1:5432` only, with user/password `postgres`/`postgres` and database `infyexchange`. Data lives in the named volume `postgres_dev_data`; `docker compose down -v` wipes it.
 
+### Quick start with sample data
+
+With PostgreSQL running, from the repository root:
+
+```powershell
+.venv\Scripts\python scripts\dev\local.py            # API on :8000, seeds the first time
+.venv\Scripts\python scripts\dev\local.py --reset    # wipe the sample database and seed again
+```
+
+It uses its own database (`infyexchange_seed`), reads no `.env`, and needs no Cloudinary or email account: emails print to the console, and the sample photos are Unsplash links (uploading a new photo does not work in this mode). Log in with `admin1@example.com`, `admin2@example.com` or `user1@example.com` to `user6@example.com`; the password is `pass@1234`. Then run `npm run dev` for the site. The steps below are the full setup.
+
 ## 2. Configure and start the API
 
 ```powershell

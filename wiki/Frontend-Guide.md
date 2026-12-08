@@ -82,7 +82,7 @@ Screens use plain words, never API codes: a *need* is a **request** ("Post a req
 
 | File | Contents |
 | --- | --- |
-| `components/Layout.jsx` | `Logo`, `Header` (desktop: nav, auth buttons, **Post** menu, bell, account dropdown; phones: logo, bell and menu button, with one slide-in panel under the header holding Home/Listings/Needs, then the account section with a full-width Post button, then Logout; the page behind is dimmed and locked while it is open), `Footer` (used only on the auth pages; three real quick links), `Sidebar` (account nav), `AppShell` (header + sidebar + content) |
+| `components/Layout.jsx` | `Sidebar` and `AccountLayout` (side menu + content), still used by the account, chat and admin pages. The top bar, tab bar and footer now come from the app shell. |
 | `components/NotificationBell.jsx`, `NotificationRow.jsx` | The bell. Badge and list both read one server answer (`GET /notifications?limit=20`), so they agree; the badge is hidden at 0. The header ("Notifications", "Mark all read" only when something is unread, "Clear all" with an inline "Clear all? Yes / No") stays fixed while the list scrolls (thin scrollbar). Rows: initials circle (a clock for expired/closed notices), a title of at most two lines with only the name emphasised, one muted line (listing title or a plain-text preview), relative time, a blue dot when unread, and × to delete. Wording is built from structured fields by `utils/notifications.js`; a notification with no usable sender is not shown. Tapping a row marks it read, goes to the chat, enquiries page or listing, and closes the panel; Esc, an outside click or any page change also close it. A failed load shows "Couldn't load notifications" with Retry. The panel is 360px wide, anchored under the header and right-aligned to the bell with a caret; on phones it is a full-width sheet next to the menu button |
 | `components/Gallery.jsx` | `Gallery` (detail page photos: fixed 4:3 frame with the whole picture shown, thumbnails, full-screen viewer with arrows, Escape and tap-to-zoom; "no photo" placeholder with the category icon) |
 | `components/Cards.jsx` | `ProductCard` (listing tile: fixed 4:3 photo frame, then badge, title held to 2 lines, price, condition, place) and `NeedCard` (display only) |
@@ -115,6 +115,15 @@ Screens use plain words, never API codes: a *need* is a **request** ("Post a req
 ### Admin console
 
 `AdminPage` loads data per tab, supports search and a status filter (Members, Listings, Needs), shows placeholder rows while loading and a retry button if a tab fails to load, and performs: activate/deactivate user, grant/revoke admin, set listing status, delete listing, delete need, plus read-only audit log. Success/failure messages appear as a banner above the tabs, and the tabs are real buttons (keyboard-reachable). Rights are enforced on the server; the page also redirects non-admins client-side.
+
+## The redesign (in progress on the `redesign` branch)
+
+New screens use the design tokens in `src/styles/tokens.css` and the components in `src/components/ui/` (import them as `ui/index.js`: on Windows a bare `../ui` resolves to `Ui.jsx`). `src/style.css` remains only for screens not yet rebuilt.
+
+- **Shell** (`components/shell/`): `AppShell` is the layout route around every page. It mounts the top bar, phone tab bar, footer, toast and offline notice once, and sets `data-page` so each page family can follow its artboard. On phones, Log out and Admin are on the Profile page (`PhoneAccount`).
+- **Browse** (`pages/browse/`): the address bar holds the filters. A rail on desktop (collapsible), a bottom sheet below 1024 px whose changes apply on "Show listings". Counts come from `GET /listings/facets` and are left out if it cannot answer. Delayed controls read the address at the time they fire.
+- **Home, Requests, listing detail:** `pages/HomePage.jsx`, `pages/NeedsPage.jsx`, `pages/MarketplacePages.jsx`.
+- **Night Cravings** (`pages/night/`, route `/night`): a section of its own, not a dark mode. The header switch opens and closes it; `data-theme="night"` is set only while it is open. It shows only snack subcategories (`utils/night.js`), for sale or given away. The order is kept on the device (`cart.js`) and sends one enquiry per item, each with its own Idempotency-Key. It has its own header and footer. Images are in `public/night/`.
 
 ## Build and configuration
 
@@ -165,7 +174,7 @@ The `infyexchange:spa-headers` plugin (build only) writes `_headers` after bundl
 
 ## Accounts release
 
-- `components/Ui.jsx`: `PhoneField` (fixed +91, quiet validation; spread `bind('phone')` into it) and `Avatar` (photo or initials). `Toast` is mounted once in `App.jsx`, above the routes.
+- `components/Ui.jsx`: `PhoneField` (fixed +91, quiet validation; spread `bind('phone')` into it) and `Avatar` (photo or initials). `Toast` is mounted once, by the app shell.
 - `components/VerifyEmail.jsx`: the "confirm your email" box, shown in place of the posting form and the enquiry box while `user.email_verified` is false.
 - `pages/ProfileSettings.jsx`: photo, phone (with changes left), password and email cards on the profile page.
 - `pages/AccessPages.jsx`: `/forgot-password` and `/unsubscribe`.
@@ -177,7 +186,7 @@ The `infyexchange:spa-headers` plugin (build only) writes `_headers` after bundl
 ## Categories and the browsing screens
 
 - `utils/categories.js` is the only source of categories on the site: a store that starts with the built-in nine, is replaced by `GET /categories` (loaded once in `App.jsx`), and exposes `useCategories()`, `categoryLabel`, `categoryPath`, `iconOf` (a line-icon element), `suggestCategories`, `searchCategories`, `popularCategories`, `recentCategories` (this device). `utils/categoryIcons.js` maps the icon keys to `lucide-react` components; **never use emoji for categories**.
-- `components/CategoryPicker.jsx`: `CategoryPicker` (the posting form field with title-based suggestion chips) and `CategorySheet` (the searchable list, also used by the admin to move a listing). `components/CategoryChips.jsx`: the main and sub rows of chips plus the shared `Chip`. `components/FilterBar.jsx`: search, category chips, quick filters and sort for the listings page; the address bar holds the state. The needs page uses the same chips.
+- `components/CategoryPicker.jsx`: `CategoryPicker` (the posting form field with title-based suggestion chips) and `CategorySheet` (the searchable list, also used by the admin to move a listing). `components/CategoryChips.jsx`: the main and sub rows of chips plus the shared `Chip`.
 - No native `<select>` on member screens (choices up to six are `ChoiceGroup` chips). Admin tools keep selects.
 - `pages/AdminCategories.jsx`: the Categories tab (search, add, edit, icon grid, reorder, hide, merge).
 
