@@ -57,6 +57,7 @@ Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json` – **availabl
 | GET | `/api/users/me/summary` | user | – | Activity counters |
 | POST | `/api/listings` | user | `create-listing` | Create listing (+ images) |
 | GET | `/api/pickup-areas` | – | `read-pickup-areas` | Active pickup areas for the item form and filter |
+| GET | `/api/food-courts` | – | `read-food-courts` | Food courts shown on Night Cravings |
 | GET | `/api/listings` | – | `read-listings` | Search active listings |
 | GET | `/api/listings/facets` | – | `read-listings` | Counts per filter value for Browse |
 | GET | `/api/listings/me` | user | – | My listings (any status) |
@@ -263,6 +264,8 @@ Body: `{"message": "optional, ≤500 chars"}`.
 
 ### `GET /api/interests/received` and `/sent` additions
 
+Each item also carries `listing_owner_name`, `listing_owner_avatar_url`, `listing_price` and `listing_price_unit` for the inbox. The chat state carries `other_verified`.
+
 Each item also carries `listing_type`, `listing_status`, `decline_reply`, `deal_closed_at`, `returned_at`, `received_confirmed` and `unread_count` (messages from the other person this user has not opened).
 
 ### `PATCH /api/interests/{id}/accept` → `InterestResponse`
@@ -286,6 +289,8 @@ Owner only, `ACCEPTED` only. Resets `last_activity_at` and clears the reminder, 
 Body `{"received": true|false}`. Only the buyer the deal was closed with (`403`), only after `close-deal` (`400`). Optional and non-blocking: nothing else waits on it. The owner is notified of the answer.
 
 ### `GET /api/interests/{id}/contact` → `{"name","email","phone"}`
+
+`403` once either person has blocked the other, even for an accepted enquiry or a closed deal; unblocking restores it.
 
 Allowed while the enquiry is `ACCEPTED` **and** for the one enquiry the deal was closed with (`CLOSED` with `deal_closed_at`), so the two people can still arrange the handover. `403` for pending, declined and closed-out enquiries, and `403 You are not part of this connection` for anyone but the owner and the interested user. This is still the only API route that returns an email or phone number.
 
@@ -375,6 +380,13 @@ The router-level dependencies run `get_current_admin` and the `admin` rate limit
 - `GET /api/admin/pickup-areas` → every area including hidden ones (`id`, `name`, `has_blocks`, `is_active`, `sort_order`).
 - `POST /api/admin/pickup-areas` body `{"name", "has_blocks"?}` → `201`. Names are trimmed and unique ignoring case (`409` otherwise); a new area goes to the end of the list. Audit: `CREATE_PICKUP_AREA`.
 - `PATCH /api/admin/pickup-areas/{id}` body with any of `name`, `has_blocks`, `is_active`. Renaming or turning blocks off rewrites the `location` text of the listings in that area. Hiding an area (`is_active: false`) keeps it on existing listings but removes it from `GET /api/pickup-areas`. There is no delete. Audit: `UPDATE_PICKUP_AREA` with the changes.
+
+### Food courts
+
+- `GET /api/food-courts` → shown courts as `{id, name, location, walk_minutes, hours, note}`. `hours` maps a weekday name to opening windows such as `"07:00-10:30, 19:00-22:00"`; an empty or missing day is closed, `24:00` may end a window, and a window ending before it starts runs past midnight. Times are campus (India) time.
+- `GET /api/admin/food-courts` → every court including hidden ones (`is_active`).
+- `POST /api/admin/food-courts` `{name, hours, location?, walk_minutes? (1–120), note?}` → `201`. Names are unique ignoring case (`409`); badly written hours are `422`. Audit: `CREATE_FOOD_COURT`.
+- `PATCH /api/admin/food-courts/{id}` with any of those plus `is_active`. No delete. Audit: `UPDATE_FOOD_COURT`.
 
 ### Listings
 

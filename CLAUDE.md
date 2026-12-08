@@ -62,7 +62,7 @@ There is no frontend test runner or linter. **Before saying a change works:** ba
 ```
 src/                 React 19 + Vite 8. pages/ (screens) · components/ · hooks/useForm.js · context/AuthContext.jsx · services/api.js · utils/ (labels.js = enum to text, validate.js = form rules, filters.js)
 backend/app/         routers/ (HTTP + business rules) · models/ · schemas/ · services/ · dependencies.py · middleware.py · config.py · main.py
-backend/alembic/     thirteen revisions: ee1edd3df3f3 -> b7c41d9e5a20 -> c3a8f1d27b64 (enquiry flow, chat, bell) -> d5b2e9a14c70 (failed emails) -> e7a3c1d94b52 (pickup areas) -> f2c9a6b17d34 (notification fields) -> h4e2c9f63b17 (notification expiry) -> i5f3d0a74c28 (idempotency keys, removal record) -> j6a4e1b85d39 (accounts: phone history, email codes, digest, avatars, brand) -> k7b5f2c96e41 (categories table) -> l8c6a3d07f52 (ranked search, PostgreSQL only) -> m9d7b4e18a63 (listing reports, need offers) -> n0e8c5f29b74 (Drinks subcategory, data only)
+backend/alembic/     fourteen revisions: ee1edd3df3f3 -> b7c41d9e5a20 -> c3a8f1d27b64 (enquiry flow, chat, bell) -> d5b2e9a14c70 (failed emails) -> e7a3c1d94b52 (pickup areas) -> f2c9a6b17d34 (notification fields) -> h4e2c9f63b17 (notification expiry) -> i5f3d0a74c28 (idempotency keys, removal record) -> j6a4e1b85d39 (accounts: phone history, email codes, digest, avatars, brand) -> k7b5f2c96e41 (categories table) -> l8c6a3d07f52 (ranked search, PostgreSQL only) -> m9d7b4e18a63 (listing reports, need offers) -> n0e8c5f29b74 (Drinks subcategory, data only) -> o1f9d6a30c85 (food courts)
 backend/tests/       conftest.py swaps in SQLite and disables the lifespan; tests/support.py = builders. New tests carry TC-/AC-/T ids in docstrings
 test.md              Test plan (generated tables mirror those docstrings; derived baseline, not approved)
 docs/security/       threat model, runbook, pipeline, asset inventory, acceptance criteria, test plan
@@ -78,7 +78,7 @@ Where to look for what: endpoints & rules → `wiki/API-Reference.md`; tables �
 
 **Security**
 - Every non-public route uses `Depends(get_current_user)`; admin routes inherit `get_current_admin` from the admin router. Ownership is checked explicitly (`owner_id != current_user.id → 403`). New write/reveal endpoints get a rate-limit bucket.
-- **Contact details (email/phone) leave the API only via `GET /interests/{id}/contact`**, only for a chatting (`ACCEPTED`) enquiry or the deal winner, only to the listing owner or the interested user. Never add them to listing/interest/need/chat/notification payloads. The one exception is outside the API: the admin enquiry alert email carries the enquirer's address (reply-to), by decision.
+- **Contact details (email/phone) leave the API only via `GET /interests/{id}/contact`**, only for a chatting (`ACCEPTED`) enquiry or the deal winner, only to the listing owner or the interested user, and not while either has blocked the other. Never add them to listing/interest/need/chat/notification payloads. The one exception is outside the API: the admin enquiry alert email carries the enquirer's address (reply-to), by decision.
 - Never log or return passwords, tokens, DB URLs, Cloudinary secrets, or stack traces. Error `detail` strings are user-facing – keep them generic for server faults.
 - JWT decoding keeps the algorithm pinned; password hashing stays Argon2id. CORS origins stay an explicit list – never `*`.
 - Admin mutations call `log_admin_action(...)` before `db.commit()`.

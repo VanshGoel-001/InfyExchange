@@ -23,24 +23,23 @@ There is no TypeScript, state-management library, CSS framework, linter or test 
 
 | Path | Component (file) | Access |
 | --- | --- | --- |
-| `/` | `HomePage` | public – hero search, category tiles, 4 latest items, "post a request" CTA |
-| `/login` | `AuthPage` | public |
-| `/register` | `AuthPage register` | public |
-| `/complete-profile` | `CompleteProfilePage` | login required; the only protected page an incomplete (Google-created) profile may open |
-| `/listings` | `ListingsPage` (`MarketplacePages.jsx`) | public – filters, grid; `?scope=mine` shows own listings |
-| `/listings/new` | `PostingPage` | login required |
-| `/listings/:id` | `DetailPage` (`MarketplacePages.jsx`) | public view; login and a complete profile needed to send an enquiry |
-| `/needs` | `NeedsPage` | public; `?scope=mine` for own |
-| `/needs/new` | `PostingPage need` | login required |
-| `/profile` | `ProfilePage` (`AccountPages.jsx`) | login required |
-| `/activity` | `ActivityPage` | login required – shown to users as **Enquiries**: enquiries received (accept, one-tap decline with quick replies) and sent, each with an *Open chat* link, unread badge and contact reveal |
-| `/chats/:id` | `ChatPage` | login required – the thread for one enquiry: messages (polled every 4 s), **Close deal with [name]**, Mark returned, the "Did you get it?" and 48-hour reminder banners, report and block |
-| `/my-listings` | `MyListingsPage` | login required – "My items": view, **edit the price** (the only editable field), **mark returned** for lent-out items, delete |
-| `/my-needs` | `MyNeedsPage` | login required – "My requests": read-only list of own needs |
-| `/admin` | `AdminPage` | login **and** `is_admin`, else redirected to `/profile`; tabs (one scrollable row): Overview, Members, Listings, Needs, Pickup areas, Reports, Failed emails (Retry / Discard), Admin log |
+| `/` | `HomePage` | public: search, the four ways to get things, latest listings, open requests |
+| `/login`, `/register` | `AuthPage` | public; `?next=` follows between the two |
+| `/forgot-password`, `/unsubscribe` | `AccessPages.jsx` | public |
+| `/listings` | `browse/ListingsPage` | public: filters live in the address |
+| `/listings/new` | `PostingPage` | login: three steps with a live preview |
+| `/listings/:id` | `DetailPage` (`MarketplacePages.jsx`) | public; login and a confirmed email to enquire |
+| `/needs`, `/needs/new` | `NeedsPage`, `PostingPage need` | public list; login to post or offer |
+| `/night` | `night/NightPage` | public: snacks only, food courts, a device-held order |
+| `/inbox`, `/inbox/:key` | `inbox/InboxPage` | login: enquiries and offers, chat, the deal panel (`:key` is an enquiry id or `offer-<id>`) |
+| `/me`, `/me/settings/:section` | `me/SettingsPage` | login: profile, account, notifications, your data |
+| `/me/listings`, `/me/requests` | `me/MyPostsPage` | login |
+| `/admin`, `/admin/:tab` | `AdminPage` | admin: overview, members, listings, requests, categories, removed, pickup areas, food courts, reports, failed emails, log |
 | `*` | `NotFoundPage` | public |
 
-`Protected` waits for the auth bootstrap (`loading`), redirects anonymous users to `/login`, sends users whose `profile_complete` is false to `/complete-profile` (unless `allowIncomplete`), and redirects non-admins away from `adminOnly` routes. This is a UX convenience only – every protected API route re-checks on the server.
+Old addresses redirect, because emails and bookmarks use them: `/activity` to `/inbox`, `/chats/:id` to `/inbox/:id`, `/profile` and `/complete-profile` to `/me`, `/my-listings` to `/me/listings`, `/my-needs` to `/me/requests`. A redirect on first load must not cancel the session check, which is why `api.me` is sent with `keep: true`.
+
+`Protected` waits for the auth bootstrap (`loading`), redirects anonymous users to `/login?next=...`, and shows "Admins only" to a member on an admin route. This is a convenience only: every protected API route re-checks on the server. Inbox, posting, You, admin and Night are loaded on demand.
 
 ## Authentication state (`context/AuthContext.jsx`)
 
@@ -116,14 +115,16 @@ Screens use plain words, never API codes: a *need* is a **request** ("Post a req
 
 `AdminPage` loads data per tab, supports search and a status filter (Members, Listings, Needs), shows placeholder rows while loading and a retry button if a tab fails to load, and performs: activate/deactivate user, grant/revoke admin, set listing status, delete listing, delete need, plus read-only audit log. Success/failure messages appear as a banner above the tabs, and the tabs are real buttons (keyboard-reachable). Rights are enforced on the server; the page also redirects non-admins client-side.
 
-## The redesign (in progress on the `redesign` branch)
+## The redesign
 
-New screens use the design tokens in `src/styles/tokens.css` and the components in `src/components/ui/` (import them as `ui/index.js`: on Windows a bare `../ui` resolves to `Ui.jsx`). `src/style.css` remains only for screens not yet rebuilt.
+Screens use the design tokens in `src/styles/tokens.css` and the components in `src/components/ui/` (import them as `ui/index.js`: on Windows a bare `../ui` resolves to `Ui.jsx`). What is left of `src/style.css` styles the pickers, the offer panel, the notification list and the admin tables.
 
-- **Shell** (`components/shell/`): `AppShell` is the layout route around every page. It mounts the top bar, phone tab bar, footer, toast and offline notice once, and sets `data-page` so each page family can follow its artboard. On phones, Log out and Admin are on the Profile page (`PhoneAccount`).
-- **Browse** (`pages/browse/`): the address bar holds the filters. A rail on desktop (collapsible), a bottom sheet below 1024 px whose changes apply on "Show listings". Counts come from `GET /listings/facets` and are left out if it cannot answer. Delayed controls read the address at the time they fire.
-- **Home, Requests, listing detail:** `pages/HomePage.jsx`, `pages/NeedsPage.jsx`, `pages/MarketplacePages.jsx`.
-- **Night Cravings** (`pages/night/`, route `/night`): a section of its own, not a dark mode. The header switch opens and closes it; `data-theme="night"` is set only while it is open. It shows only snack subcategories (`utils/night.js`), for sale or given away. The order is kept on the device (`cart.js`) and sends one enquiry per item, each with its own Idempotency-Key. It has its own header and footer. Images are in `public/night/`.
+- **Shell** (`components/shell/`): `AppShell` is the layout route around every page. It mounts the top bar, phone tab bar, footer, toast and offline notice once, and sets `data-page` so each page family can follow its artboard. Night, posting, admin and the sign-in screens draw their own header.
+- **Shared form controls** are skinned in `styles/forms.css`. Browser `confirm` and `prompt` are replaced by `ConfirmDialog` and `useDialogs`.
+- **Browse** (`pages/browse/`): a rail on desktop (collapsible), a bottom sheet below 1024 px that applies with one button. Counts come from `GET /listings/facets` and are left out if it cannot answer. Delayed controls read the address at the time they fire.
+- **Night Cravings** (`pages/night/`): a section of its own, not a dark mode. The header switch opens and closes it; `data-theme="night"` is set only while it is open. Only snack subcategories show (`utils/night.js`). The order is kept on the device and sends one enquiry per item, each with its own Idempotency-Key. Food courts come from `GET /food-courts`; `utils/foodCourts.js` works out what is open in India time.
+- **Hearts** on cards are kept on the device (`utils/saved.js`): the API has no saved items.
+- **Unread count** on Inbox: `utils/unread.js`, refreshed once a minute.
 
 ## Build and configuration
 
