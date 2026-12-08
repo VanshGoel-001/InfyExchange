@@ -44,6 +44,11 @@ class InterestResponse(BaseModel):
     interested_user_name: str | None = None
     interested_user_role: str | None = None
     interested_user_avatar_url: str | None = None
+    # So the inbox can name the other side of an enquiry you sent. The name is already public on the listing.
+    listing_owner_name: str | None = None
+    listing_owner_avatar_url: str | None = None
+    listing_price: int | None = None
+    listing_price_unit: str | None = None
 
     decline_reply: str | None = None
     deal_closed_at: datetime | None = None

@@ -55,6 +55,7 @@ class ChatState(BaseModel):
     other_name: str
     other_role: str | None
     other_avatar_url: str | None = None
+    other_verified: bool = False
     # False for a declined/expired/closed-out chat, when either side blocked, or after a return.
     can_send: bool
     blocked_by_me: bool

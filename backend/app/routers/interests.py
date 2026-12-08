@@ -123,6 +123,10 @@ def _serialize_interest(
             else None
         ),
         "interested_user_avatar_url": interested_user.avatar_url,
+        "listing_owner_name": listing.owner.name if listing is not None and listing.owner is not None else None,
+        "listing_owner_avatar_url": listing.owner.avatar_url if listing is not None and listing.owner is not None else None,
+        "listing_price": listing.price if listing is not None else None,
+        "listing_price_unit": listing.price_unit if listing is not None else None,
         "decline_reply": interest.decline_reply,
         "deal_closed_at": interest.deal_closed_at,
         "returned_at": interest.returned_at,
@@ -332,6 +336,7 @@ def get_received_interests(
             joinedload(Interest.listing).selectinload(
                 Listing.images
             ),
+            joinedload(Interest.listing).joinedload(Listing.owner),
             joinedload(Interest.interested_user),
         )
         .where(
@@ -377,6 +382,7 @@ def get_sent_interests(
             joinedload(Interest.listing).selectinload(
                 Listing.images
             ),
+            joinedload(Interest.listing).joinedload(Listing.owner),
         )
         .where(
             Interest.interested_user_id
@@ -766,6 +772,13 @@ def get_connection_contact(
 
     owner_id = interest.listing.owner_id
     interested_user_id = interest.interested_user_id
+
+    # A block takes the details away again, whoever made it and however far the deal got.
+    if current_user.id in (owner_id, interested_user_id) and is_blocked_between(db, owner_id, interested_user_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Contact details are not available because one of you has blocked the other",
+        )
 
     if current_user.id == owner_id:
         contact_user = interest.interested_user

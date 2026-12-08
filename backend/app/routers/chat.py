@@ -174,6 +174,7 @@ def get_chat(
         "other_name": other.name,
         "other_role": other.role.value if other.role else None,
         "other_avatar_url": other.avatar_url,
+        "other_verified": other.email_verified_at is not None,
         "can_send": _chat_is_open(interest) and not blocked,
         "blocked_by_me": _blocked_by_me(db, current_user.id, other.id),
         "deal_closed_at": interest.deal_closed_at,
