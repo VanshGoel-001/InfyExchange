@@ -349,8 +349,10 @@ async def send_google_only_notice(*, name: str, email: str) -> None:
         subject="Signing in to InfyExchange",
         lines=[
             "Someone asked to reset the password for this address.",
-            "Your account signs in with Google, so there is no password to reset. "
-            "Use \"Sign in with Google\". You can add a password later from your profile.",
+            (
+                "Your account signs in with Google, so there is no password to reset. "
+                "Use \"Sign in with Google\". You can add a password later from your profile."
+            ),
         ],
         path="/login",
         link_label="Go to login",

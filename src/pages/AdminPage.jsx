@@ -165,6 +165,8 @@ export default function AdminPage() {
 
   // `term` and `filter` are passed in so a tab switch can load straight away without waiting for state to settle.
   const loadTab = async (name = tab, term = submitted, filter = filters[name], skip = 0) => {
+    // The name can come from the address bar, so only a tab that exists is ever loaded.
+    if (!TABS.some(([key]) => key === name)) return;
     const query = {};
     if (skip) query.skip = skip;
     if (term.trim()) query.search = term.trim();
@@ -188,18 +190,19 @@ export default function AdminPage() {
       }
       return;
     }
-    const result = await safe(
-      {
-        users: () => api.adminUsers(params, token),
-        listings: () => api.adminListings(params, token),
-        needs: () => api.adminNeeds(params, token),
-        removals: () => api.adminRemovals(params, token),
-        areas: () => api.adminPickupAreas(token),
-        reports: () => api.adminReports(token, params),
-        emails: () => api.adminFailedEmails(token, params),
-        audit: () => api.adminAuditLogs(params, token),
-      }[name]()
-    );
+    let request = null;
+    switch (name) {
+      case 'users': request = api.adminUsers(params, token); break;
+      case 'listings': request = api.adminListings(params, token); break;
+      case 'needs': request = api.adminNeeds(params, token); break;
+      case 'removals': request = api.adminRemovals(params, token); break;
+      case 'areas': request = api.adminPickupAreas(token); break;
+      case 'reports': request = api.adminReports(token, params); break;
+      case 'emails': request = api.adminFailedEmails(token, params); break;
+      case 'audit': request = api.adminAuditLogs(params, token); break;
+      default: return;
+    }
+    const result = await safe(request);
     if (result.aborted) return;
     // A further page is added to what is already shown.
     if (result.ok) setRows((current) => ({ ...current, [name]: skip ? { ...result.data, items: [...current[name].items, ...result.data.items] } : result.data }));

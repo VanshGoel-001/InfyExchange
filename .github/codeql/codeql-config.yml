@@ -1,0 +1,5 @@
+# Scanning is for the shipped code. Tests and the local seed script are not shipped, and their findings
+# (asserts that call the API, the seeded login printed on screen) are noise.
+paths-ignore:
+  - backend/tests
+  - scripts/dev

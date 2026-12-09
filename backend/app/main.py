@@ -1,7 +1,7 @@
 from fastapi.openapi.utils import get_openapi
 
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -66,10 +66,9 @@ async def lifespan(app: FastAPI):
     for task in (cleanup_task, maintenance_task):
         task.cancel()
 
-        try:
+        # Cancelling the task is how it is stopped, so its CancelledError is expected.
+        with suppress(asyncio.CancelledError):
             await task
-        except asyncio.CancelledError:
-            pass
 
     security_logger.info("service_stopped")
 
