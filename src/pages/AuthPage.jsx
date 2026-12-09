@@ -102,7 +102,7 @@ export default function AuthPage({ register = false }) {
   const mismatch = !register && /invalid email or password/i.test(form.formError);
 
   return (
-    <main className="au">
+    <main className={`au${register ? ' au-register' : ''}`}>
       <BrandPanel register={register} />
       <div className="au-side">
         <form className="au-form" onSubmit={submit} noValidate>
@@ -110,8 +110,11 @@ export default function AuthPage({ register = false }) {
             <Link to={`/login${query}`} aria-current={register ? undefined : 'page'}>Log in</Link>
             <Link to={`/register${query}`} aria-current={register ? 'page' : undefined}>Create account</Link>
           </div>
-          <h1>{register ? 'Create your account' : 'Welcome back'}</h1>
-          <p className="au-lead">{register ? 'It takes a minute.' : 'Log in to post, enquire and chat.'}</p>
+          <div className="au-titlebar">
+            <h1>{register ? 'Create your account' : 'Welcome back'}</h1>
+            {register && <Link className="au-mini-logo" to="/" aria-label="InfyExchange home"><img src={logoSvg} alt="" width="32" height="32" /></Link>}
+          </div>
+          {!register && <p className="au-lead">Log in to post, enquire and chat.</p>}
           {!register && expired && <p role="status" className="flash">{SESSION_MESSAGE}</p>}
 
           {GOOGLE_CLIENT_ID && (
@@ -138,6 +141,8 @@ export default function AuthPage({ register = false }) {
             <FormError failure={form.failure} onRetry={form.resubmit}>{form.formError}</FormError>
           )}
 
+          {/* One block so the sign-up form can sit in two columns where there is room. */}
+          <div className={register ? 'au-grid' : 'au-fields'}>
           {register && (
             <Field label="Full name" error={error('name')}>
               <input {...bind('name')} autoComplete="name" maxLength={LIMITS.name[1]} />
@@ -150,7 +155,7 @@ export default function AuthPage({ register = false }) {
 
           <div className="au-field-row">
             {!register && <Link className="au-forgot" to="/forgot-password">Forgot password?</Link>}
-            <Field label="Password" error={error('password')} hint={register ? 'At least 8 characters, with a letter and a number.' : undefined}>
+            <Field label="Password" error={error('password')}>
               <PasswordInput {...bind('password')} autoComplete={register ? 'new-password' : 'current-password'} maxLength={LIMITS.password[1]} />
             </Field>
           </div>
@@ -180,6 +185,7 @@ export default function AuthPage({ register = false }) {
               </Field>
             </>
           )}
+          </div>
 
           <Button type="submit" size="lg" fullWidth className="au-submit" loading={busy}>
             {form.busy ? (register ? 'Creating your account…' : 'Logging in…') : register ? 'Create account' : 'Log in'}

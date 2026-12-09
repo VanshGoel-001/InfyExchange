@@ -14,7 +14,7 @@
 .au-brand li .cm-icon { color: var(--teal-300); margin-top: 2px; }
 .au-mobile-title { display: none; }
 
-.au-side { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-8) var(--space-6); background: var(--surface-page); }
+.au-side { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-8) var(--space-6); background: var(--surface-page); container: au / inline-size; }
 .au-form { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--space-4); margin: 0; }
 .au-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--surface-sunken); border: 1px solid var(--line-subtle); }
 .au-tabs a { min-height: var(--target-min); display: flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); color: var(--text-secondary); text-decoration: none; font: 600 14px/20px var(--font-sans); }
@@ -31,6 +31,26 @@
 .au-legal a, .au-switch a, .au-card a { color: var(--text-brand); }
 .au-switch { display: none; margin: 0; text-align: center; color: var(--text-secondary); font: 400 15px/22px var(--font-sans); }
 .au-switch a { font-weight: 700; text-decoration: none; }
+/* Sign-up is long, so it must fit a screen: two columns where there is room, tighter spacing on short screens. */
+.au-fields, .au-titlebar { display: contents; }
+.au-mini-logo { display: none; }
+.ix-app .au-register .form-field { gap: var(--space-1); }
+.ix-app .au-register .form-field input:not([type="checkbox"]):not([type="radio"]) { min-height: var(--target-min); }
+.au-grid { display: flex; flex-direction: column; gap: var(--space-3); }
+.au-register .au-form { gap: var(--space-3); }
+.au-register .au-roles label { padding: 0 var(--space-3); }
+@container au (min-width: 500px) {
+  .au-register .au-form { max-width: 560px; }
+  .au-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
+  .au-grid .au-roles { min-width: 0; }
+  .au-grid .au-roles div { flex-wrap: nowrap; }
+}
+@media (max-height: 700px) and (min-width: 900px) {
+  .au-side { padding-top: var(--space-4); padding-bottom: var(--space-4); }
+  .au-register .au-form h1 { font-size: 26px; line-height: 32px; margin: 0; }
+  .au-brand { padding-top: var(--space-8); padding-bottom: var(--space-8); gap: var(--space-6); }
+  .au-brand h2 { font-size: 38px; line-height: 44px; margin-bottom: var(--space-4); }
+}
 .au-roles { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .au-roles legend { padding: 0; margin-bottom: var(--space-2); font: 700 14px/20px var(--font-sans); }
 .au-roles div { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -81,4 +101,16 @@
   .au-side { justify-content: flex-start; padding-top: var(--space-6); }
   .au-form h1, .au-form .au-lead, .au-tabs { display: none; }
   .au-switch { display: block; }
+  /* Sign-up on a phone: a slim logo bar and a heading, so the form gets the screen. */
+  .au-register .au-brand { display: none; }
+  .au-register { grid-template-rows: 1fr; }
+  .au-register .au-side { padding: var(--space-3) var(--space-4) var(--space-4); justify-content: flex-start; }
+  .au-register .au-titlebar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .au-register .au-mini-logo { display: inline-flex; }
+  .au-register .au-form h1 { display: block; margin: 0; font-size: 24px; line-height: 30px; }
+  .au-register .au-form { gap: var(--space-2); }
+  .au-register .au-roles { gap: var(--space-1); }
+  .au-register .au-roles legend { margin-bottom: var(--space-1); }
+  .au-register .au-grid { gap: var(--space-2); }
+  .au-register .au-legal, .au-register .au-switch { font-size: 13px; line-height: 18px; }
 }
