@@ -14,7 +14,7 @@
 .au-brand li .cm-icon { color: var(--teal-300); margin-top: 2px; }
 .au-mobile-title { display: none; }
 
-.au-side { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-8) var(--space-6); background: var(--surface-page); container: au / inline-size; }
+.au-side { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-8) var(--space-6); background: var(--surface-page); }
 .au-form { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--space-4); margin: 0; }
 .au-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--surface-sunken); border: 1px solid var(--line-subtle); }
 .au-tabs a { min-height: var(--target-min); display: flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); color: var(--text-secondary); text-decoration: none; font: 600 14px/20px var(--font-sans); }
@@ -35,19 +35,25 @@
 .au-fields, .au-titlebar { display: contents; }
 .au-mini-logo { display: none; }
 .ix-app .au-register .form-field { gap: var(--space-1); }
+.ix-app .au-register .input-wrap { margin: 0; }
 .ix-app .au-register .form-field input:not([type="checkbox"]):not([type="radio"]) { min-height: var(--target-min); }
 .au-grid { display: flex; flex-direction: column; gap: var(--space-3); }
 .au-register .au-form { gap: var(--space-3); }
 .au-register .au-roles label { padding: 0 var(--space-3); }
-@container au (min-width: 500px) {
-  .au-register .au-form { max-width: 560px; }
-  .au-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
-  .au-grid .au-roles { min-width: 0; }
-  .au-grid .au-roles div { flex-wrap: nowrap; }
+/* One column everywhere. On a laptop it is made to fit by tightening, not by splitting the fields. */
+@media (min-width: 900px) {
+  .au-register .au-side { padding-top: var(--space-3); padding-bottom: var(--space-3); }
+  .au-register .au-form { max-width: 440px; gap: var(--space-2); }
+  .au-register .au-grid { gap: var(--space-2); }
+  .au-register .au-tabs a { min-height: 40px; }
+  .au-register .au-form h1 { margin: 0; font-size: 26px; line-height: 32px; }
+  .ix-app .au-register .form-field input:not([type="checkbox"]):not([type="radio"]) { min-height: 40px; }
+  .au-register .au-roles label { min-height: 40px; }
+  .au-register .au-legal { font-size: 12px; line-height: 16px; }
+  .au-register .au-roles legend { margin-bottom: var(--space-1); }
+  .au-register .au-roles { gap: var(--space-1); }
 }
 @media (max-height: 700px) and (min-width: 900px) {
-  .au-side { padding-top: var(--space-4); padding-bottom: var(--space-4); }
-  .au-register .au-form h1 { font-size: 26px; line-height: 32px; margin: 0; }
   .au-brand { padding-top: var(--space-8); padding-bottom: var(--space-8); gap: var(--space-6); }
   .au-brand h2 { font-size: 38px; line-height: 44px; margin-bottom: var(--space-4); }
 }
