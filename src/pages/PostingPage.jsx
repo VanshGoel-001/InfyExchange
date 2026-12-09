@@ -195,7 +195,7 @@ function PostListing() {
   if (user.email_verified === false) {
     return (
       <Frame title="Post a listing">
-        <div className="po-gate"><VerifyEmail reason="Confirm your email address before you post a listing." /></div>
+        <main className="po-gate"><VerifyEmail reason="Confirm your email address before you post a listing." /></main>
       </Frame>
     );
   }
@@ -383,7 +383,7 @@ function PostRequest() {
   if (user.email_verified === false) {
     return (
       <Frame title="Ask for something">
-        <div className="po-gate"><VerifyEmail reason="Confirm your email address before you post a request." /></div>
+        <main className="po-gate"><VerifyEmail reason="Confirm your email address before you post a request." /></main>
       </Frame>
     );
   }

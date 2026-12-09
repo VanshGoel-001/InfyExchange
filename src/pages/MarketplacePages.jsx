@@ -60,6 +60,7 @@ function InterestPanel({ item, enquiry }) {
     return (
       <div className="ld-state">
         <h2>This is your listing</h2>
+        {item.status !== 'ACTIVE' && <p><b>{labelOf(LISTING_STATUSES, item.status)}</b></p>}
         <p>Enquiries from other trainees appear in your Inbox.</p>
         <Button to="/inbox" fullWidth>Open Inbox</Button>
       </div>
@@ -261,7 +262,7 @@ function ListingDetail({ id }) {
   const found = findCategory(item.category);
   const joined = parseTime(item.owner_joined)?.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
   const details = [
-    ['Category', found?.main ? `${found.main.label} › ${found.label}` : categoryLabel(item.category)],
+    ['Category', found?.main && found.main.label !== found.label ? `${found.main.label} › ${found.label}` : categoryLabel(item.category)],
     ...(item.brand ? [['Brand', item.brand]] : []),
     ['Condition', labelOf(CONDITIONS, item.condition)],
     ['Pickup', item.location],
@@ -277,7 +278,7 @@ function ListingDetail({ id }) {
       <Flash />
       <nav className="ld-crumbs" aria-label="Breadcrumb">
         <Link to="/listings"><Icon name="left" size={16} />Browse</Link>
-        {found?.main && <><span>/</span><Link to={`/listings?category=${found.main.slug}`}>{found.main.label}</Link></>}
+        {found?.main && found.main.label !== found.label && <><span>/</span><Link to={`/listings?category=${found.main.slug}`}>{found.main.label}</Link></>}
         <span>/</span>
         <span aria-current="page">{categoryLabel(item.category)}</span>
       </nav>
