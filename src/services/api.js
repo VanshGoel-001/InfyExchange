@@ -131,8 +131,11 @@ export async function request(path, { token, body, headers, withTotal, keep, ...
         const data = await response.json().catch(() => ({}));
         const { message, fields } = parseError(data, response.status);
         const ref = response.headers.get('X-Request-ID') || data?.ref || null;
-        // "invalid" shows the server's own wording ("Invalid email or password") on the form.
-        const failure = new ApiError(message, response.status, data, fields, { ref, kind: wrongCredentials ? 'invalid' : undefined });
+        // "invalid" shows the server's own wording ("Invalid email or password") on the form. A read that comes back
+        // 400/422 is never something the person typed (a page asking for what the server does not understand), so
+        // it gets the plain "couldn't load" line, not the server's technical text.
+        const badRead = isRead && (response.status === 400 || response.status === 422);
+        const failure = new ApiError(message, response.status, data, fields, { ref, kind: wrongCredentials ? 'invalid' : badRead ? 'other' : undefined });
         // A server fault is worth one more try for a read; everything else is final.
         if (failure.kind === 'server' && attempt < maxRetries) {
           await sleep(600 * 2 ** attempt);
