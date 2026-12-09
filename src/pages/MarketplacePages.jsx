@@ -23,7 +23,10 @@ const firstName = (item) => item.owner_name?.split(' ')[0] || 'the owner';
 // side column and the phone sheet, and what someone typed must survive that.
 function useEnquiry(id) {
   const { token, user, refreshUser } = useAuth();
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(null);
+  // An enquiry sent earlier (or on another device) is still an enquiry: the page must not offer the form again.
+  const earlier = useLoad(() => (token ? api.sent(token) : Promise.resolve([])), [token]);
+  const placed = sent || (earlier.data ?? []).find((enquiry) => String(enquiry.listing_id) === String(id)) || null;
   // Asked for once, with the first enquiry; after that the saved number is used.
   const needsPhone = Boolean(user) && !user.phone;
   const form = useForm(
@@ -35,23 +38,23 @@ function useEnquiry(id) {
   const { bind, values, error } = form;
 
   const send = form.handleSubmit(async () => {
-    await api.createInterest(
+    const created = await api.createInterest(
       id,
       { message: values.message.trim(), ...(needsPhone ? { phone: normalizePhone(values.phone) } : {}) },
       token,
       form.idempotencyKey()
     );
-    setSent(true);
+    setSent(created?.id ? created : { id: null, status: 'PENDING' });
     if (needsPhone) refreshUser().catch(() => {});
   });
 
-  return { form, bind, values, error, send, sent, needsPhone };
+  return { form, bind, values, error, send, placed, needsPhone };
 }
 
 // The six states of the action card: your own listing, gone, logged out, email unconfirmed, sent, and the form.
 function InterestPanel({ item, enquiry }) {
   const { token, user } = useAuth();
-  const { form, bind, values, error, send, sent, needsPhone } = enquiry;
+  const { form, bind, values, error, send, placed, needsPhone } = enquiry;
 
   if (user?.id === item.owner_id) {
     return (
@@ -61,6 +64,38 @@ function InterestPanel({ item, enquiry }) {
         <Button to="/inbox" fullWidth>Open Inbox</Button>
       </div>
     );
+  }
+
+  // Someone you already wrote to: say where it stands and take them straight to the chat once it is open.
+  if (placed && (item.status === 'ACTIVE' || placed.status === 'ACCEPTED')) {
+    const to = placed.id ? `/inbox/${placed.id}` : '/inbox';
+    if (placed.status === 'ACCEPTED') {
+      return (
+        <div className="ld-state" role="status">
+          <h2>{firstName(item)} accepted your enquiry</h2>
+          <p>You can chat now, and ask to see their contact details there.</p>
+          <Button to={to} icon="message" size="lg" fullWidth>Chat with {firstName(item)}</Button>
+        </div>
+      );
+    }
+    if (placed.status === 'REJECTED') {
+      return (
+        <div className="ld-state" role="status">
+          <h2>Enquiry declined</h2>
+          <p>{placed.decline_reply ? `${firstName(item)} said: ${placed.decline_reply}` : `${firstName(item)} could not take this one.`}</p>
+          <Button variant="secondary" to="/listings" fullWidth>Browse other listings</Button>
+        </div>
+      );
+    }
+    if (placed.status === 'PENDING') {
+      return (
+        <div className="ld-state" role="status">
+          <h2>Enquiry sent</h2>
+          <p>{firstName(item)} will see it in your Inbox. If they accept, you can chat and see their contact details there.</p>
+          <Button variant="secondary" to={to} fullWidth>View your enquiry</Button>
+        </div>
+      );
+    }
   }
 
   if (item.status !== 'ACTIVE') {
@@ -85,20 +120,10 @@ function InterestPanel({ item, enquiry }) {
     );
   }
 
-  if (user && user.email_verified === false && !sent) {
+  if (user && user.email_verified === false && !placed) {
     return (
       <div className="ld-state">
         <VerifyEmail reason="Confirm your email address before you send an enquiry." />
-      </div>
-    );
-  }
-
-  if (sent) {
-    return (
-      <div className="ld-state" role="status">
-        <h2>Enquiry sent</h2>
-        <p>{firstName(item)} will see it in your Inbox. If they accept, you can chat and see their contact details there.</p>
-        <Button variant="secondary" to="/inbox" fullWidth>Open Inbox</Button>
       </div>
     );
   }
@@ -312,7 +337,7 @@ function ListingDetail({ id }) {
           <PriceTag type={tone} amount={item.price} unit={item.price_unit ?? undefined} size="md" />
           <small>Pickup on campus</small>
         </div>
-        <Button size="lg" fullWidth onClick={() => sheet.current?.showModal()}>{item.status === 'ACTIVE' ? 'Enquire' : 'See status'}</Button>
+        <Button size="lg" fullWidth onClick={() => sheet.current?.showModal()}>{enquiry.placed?.status === 'ACCEPTED' ? 'Chat' : enquiry.placed ? 'See your enquiry' : item.status === 'ACTIVE' ? 'Enquire' : 'See status'}</Button>
       </div>
 
       {/* Stays mounted while closed, so a half-written message is still there when it is opened again. */}

@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { api, safe } from '../services/api';
 
-// The number on "Inbox": messages from other people you have not opened. One shared count for the top bar and
+// The number on "Inbox": messages from other people you have not opened, and enquiries waiting for your answer. One shared count for the top bar and
 // the tab bar, refreshed once a minute while the tab is visible.
 const POLL_MS = 60_000;
 const listeners = new Set();
@@ -25,7 +25,11 @@ export async function refreshUnread(token = loadedFor) {
   }
   // A failed read leaves the last number: never turn a failure into zero.
   if (!sent.ok || !received.ok || token !== loadedFor) return;
-  publish([...sent.data, ...received.data].reduce((sum, item) => sum + (item.unread_count || 0), 0));
+  // An enquiry waiting for your answer counts too, even when it came without a message: that is the one
+  // thing in the inbox a seller must not miss.
+  const waiting = (item) => (item.status === 'PENDING' ? 1 : 0);
+  publish(sent.data.reduce((sum, item) => sum + (item.unread_count || 0), 0)
+    + received.data.reduce((sum, item) => sum + Math.max(item.unread_count || 0, waiting(item)), 0));
 }
 
 const subscribe = (listener) => {

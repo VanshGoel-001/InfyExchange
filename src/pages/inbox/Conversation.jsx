@@ -313,7 +313,7 @@ export default function Conversation({ id, enquiry, onChange }) {
           {enquiry?.message && (
             <>
               <p className="ib-day">{formatDate(enquiry.created_at)}</p>
-              <div className={`ib-bubble${chat.i_am_owner ? '' : ' is-mine'}`}><p>{enquiry.message}</p></div>
+              <div className={`ib-bubble${chat.i_am_owner ? '' : ' is-mine'}`}><p>{enquiry.message}</p><small>{formatDateTime(enquiry.created_at)}</small></div>
             </>
           )}
           {hasChat(chat) && <p className="ib-event">{chat.i_am_owner ? 'You accepted.' : `${first} accepted.`} You can chat now.</p>}
@@ -339,7 +339,7 @@ export default function Conversation({ id, enquiry, onChange }) {
               // While an input method is still composing a word, Enter belongs to it.
               onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } }}
             />
-            <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message"><Icon name="send" /></button>
+            <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message"><Icon name="send" /><span>Send</span></button>
           </form>
         ) : (
           <p className="ib-closed">{closedReason(chat)}</p>

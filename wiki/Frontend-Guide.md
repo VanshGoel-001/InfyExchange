@@ -124,7 +124,8 @@ Screens use the design tokens in `src/styles/tokens.css` and the components in `
 - **Browse** (`pages/browse/`): a rail on desktop (collapsible), a bottom sheet below 1024 px that applies with one button. Counts come from `GET /listings/facets` and are left out if it cannot answer. Delayed controls read the address at the time they fire.
 - **Night Cravings** (`pages/night/`): a section of its own, not a dark mode. The header switch opens and closes it; `data-theme="night"` is set only while it is open. Only snack subcategories show (`utils/night.js`). The order is kept on the device and sends one enquiry per item, each with its own Idempotency-Key. Food courts come from `GET /food-courts`; `utils/foodCourts.js` works out what is open in India time.
 - **Hearts** on cards are kept on the device (`utils/saved.js`): the API has no saved items.
-- **Unread count** on Inbox: `utils/unread.js`, refreshed once a minute.
+- **Inbox** (`pages/inbox/`): one block per person (matched by name and photo, because sent enquiries carry no member id), with each enquiry or offer under it showing the listing photo, full title, a state chip and the time. It has a search box. Chats are still one per enquiry; a single thread per person is tracked in issue #113.
+- **Unread count** on Inbox: `utils/unread.js`, refreshed once a minute. It counts unread messages and enquiries waiting for your answer. A bell item for a new or declined enquiry opens that enquiry, and the listing page remembers an enquiry you already sent (from `GET /interests/sent`) and links to the chat once it is accepted.
 
 ## Build and configuration
 

@@ -51,6 +51,7 @@ const ADMIN_REMOVAL = { listing_removed_by_admin: 'listing', need_removed_by_adm
 const NO_SENDER = new Set(['enquiry_expired', 'enquiry_closed', ...Object.keys(ADMIN_REMOVAL)]);
 
 const CHAT_KINDS = new Set(['new_message', 'offer_accepted', 'enquiry_accepted', 'deal_closed', 'price_changed', 'item_returned', 'completion_reminder', 'received_answer']);
+const ENQUIRY_OPENS = new Set(['enquiry_received', 'enquiry_declined']);
 const ENQUIRY_KINDS = new Set(['offer_received', 'offer_declined', 'enquiry_received', 'enquiry_declined', 'enquiry_closed', 'enquiry_expired']);
 
 /**
@@ -89,7 +90,8 @@ export function describeNotification(item) {
 
   // The related page: the chat, the enquiries page, or the listing itself.
   let to = '/listings';
-  if (CHAT_KINDS.has(item.kind) && item.interest_id) to = `/inbox/${item.interest_id}`;
+  // A new or declined enquiry opens that enquiry, not just the list; expired and closed ones may be gone.
+  if ((CHAT_KINDS.has(item.kind) || ENQUIRY_OPENS.has(item.kind)) && item.interest_id) to = `/inbox/${item.interest_id}`;
   else if (ENQUIRY_KINDS.has(item.kind)) to = '/inbox';
   else if (item.kind === 'need_removed_by_admin') to = '/needs';
   else if (item.listing_id) to = `/listings/${item.listing_id}`;

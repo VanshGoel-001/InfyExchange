@@ -19,6 +19,26 @@
 .ib-row-line { color: var(--text-secondary); }
 .ib-muted { color: var(--text-secondary); padding: 0 var(--space-2); }
 
+/* One block per person: their name once, then each enquiry or offer with that person underneath. */
+.ib-search { position: relative; margin: 0 0 var(--space-3); }
+.ib-search .cm-icon { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--text-tertiary); pointer-events: none; }
+.ib-search input { width: 100%; box-sizing: border-box; min-height: var(--target-min); padding: 0 var(--space-3) 0 38px; border-radius: var(--radius-pill); border: 1px solid var(--line-control); background: var(--surface-card); color: var(--text-primary); font: 400 15px/22px var(--font-sans); }
+.ib-groups { gap: var(--space-3) !important; }
+.ib-group { display: flex; flex-direction: column; gap: var(--space-1); }
+.ib-person { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); }
+.ib-person-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ib-person-name b { font: 700 15px/20px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ib-person-name small { color: var(--text-secondary); font: 400 13px/18px var(--font-sans); }
+.ib-group > ul { margin-left: 20px; padding-left: var(--space-2); border-left: 2px solid var(--line-subtle); }
+.ib-thumb { width: 44px; height: 44px; flex: none; border-radius: var(--radius-md); object-fit: cover; background: var(--surface-sunken); color: var(--text-tertiary); display: inline-flex; align-items: center; justify-content: center; }
+.ib-row-title { font: 600 14px/20px var(--font-sans); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ib-row-meta { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; color: var(--text-secondary); font: 400 13px/18px var(--font-sans); }
+.ib-chip { display: inline-flex; align-items: center; padding: 0 var(--space-2); border-radius: var(--radius-pill); font: 600 12px/20px var(--font-sans); background: var(--surface-sunken); color: var(--text-secondary); }
+.ib-chip.is-action { background: var(--warning-bg); color: var(--warning-fg); }
+.ib-chip.is-live { background: var(--success-bg); color: var(--success-fg); }
+.ib-chip.is-info { background: var(--info-bg); color: var(--info-fg); }
+.ib-chip.is-off { background: var(--danger-bg); color: var(--danger-fg); }
+
 .ib-none { grid-column: 2 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); color: var(--text-secondary); padding: var(--space-6); text-align: center; }
 .ib-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line-subtle); }
 .ib-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--line-subtle); min-height: 72px; box-sizing: border-box; }
@@ -54,7 +74,7 @@
 .ib-contact { padding: 0 var(--space-4) var(--space-3); }
 .ib-composer { display: flex; gap: var(--space-2); align-items: flex-end; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line-subtle); margin: 0; background: var(--surface-card); }
 .ib-composer textarea { flex: 1; min-height: 44px; max-height: 120px; box-sizing: border-box; resize: none; margin: 0; padding: 10px var(--space-4); border-radius: var(--radius-xl); border: 1px solid var(--line-control); background: var(--surface-page); color: var(--text-primary); font: 400 16px/22px var(--font-sans); }
-.ib-composer button { width: var(--target-min); height: var(--target-min); flex: none; border: 0; border-radius: var(--radius-pill); background: var(--brand); color: var(--text-on-brand); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ib-composer button { min-width: var(--target-min); height: var(--target-min); padding: 0 var(--space-4); gap: var(--space-2); flex: none; border: 0; border-radius: var(--radius-pill); background: var(--brand); color: var(--text-on-brand); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font: 700 14px/20px var(--font-sans); }
 .ib-composer button:disabled { background: var(--surface-sunken); color: var(--text-disabled); cursor: not-allowed; }
 .ib-closed { margin: 0; padding: var(--space-4); text-align: center; border-top: 1px solid var(--line-subtle); color: var(--text-secondary); font: 400 14px/20px var(--font-sans); }
 
