@@ -51,7 +51,7 @@ export class SectionBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    console.error(`Section "${this.props.name ?? 'unnamed'}" failed to render:`, error, info?.componentStack);
+    console.error('Section "%s" failed to render:', this.props.name ?? 'unnamed', error, info?.componentStack);
   }
 
   render() {

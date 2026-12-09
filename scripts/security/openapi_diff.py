@@ -55,7 +55,8 @@ def sig(path):
 def frontend_consumed():
     consumed = set()
     pat = re.compile(r"[`'\"](/(?:api/)?[a-zA-Z0-9_/${}:.\-]+)")
-    text = open(API_JS, encoding="utf-8").read()
+    with open(API_JS, encoding="utf-8") as handle:
+        text = handle.read()
     for m in pat.finditer(text):
         consumed.add(sig(m.group(1)))
     return consumed
