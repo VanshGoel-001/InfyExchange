@@ -8,7 +8,7 @@
 | API | `backend/`, Google Cloud Run | Public HTTPS; authentication and authorization enforced by FastAPI |
 | Database | Neon PostgreSQL | External managed database; TLS connection from Cloud Run; credentials in Secret Manager |
 | Images | Cloudinary | Uploaded through the API using server-side credentials |
-| Email | Brevo (`https://api.brevo.com`) | Optional (`EMAIL_PROVIDER=brevo`). Called over HTTPS by the API only; sends a welcome email and an admin enquiry alert |
+| Email | Brevo (`https://api.brevo.com`) | Optional (`EMAIL_PROVIDER=brevo`). Called over HTTPS by the API only; sends a welcome email and, only if `ADMIN_ENQUIRY_ALERTS` is on, an admin enquiry alert |
 | CI/CD | `.github/workflows/` | GitHub Actions runs checks only. Cloud Build (API) and Cloudflare Pages (site) deploy on push; the two deploy workflow files are legacy and unused (their Google authentication uses Workload Identity Federation) |
 | Local database | `backend/docker-compose.yml` | Development only; port 5432 bound to localhost |
 

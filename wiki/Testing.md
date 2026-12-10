@@ -9,9 +9,9 @@
 | Backend API | `pytest` + FastAPI `TestClient` (`httpx`) | **578 tests passed** (last full run: 2026-11-13, ~3.5 min), in 18 files: the original 4 plus the spec-derived suite described in [test.md](../test.md), plus Google sign-in and profile tests |
 | Backend static analysis | Bandit, CodeQL | CI |
 | Dependency vulnerabilities | `pip-audit`, `npm audit`, dependency-review | CI |
-| Frontend | – | No unit, component or end-to-end tests; CI only builds and audits |
+| Frontend | `scripts/checks/validate.check.mjs` (Node, no dependencies) | Form rules in `src/utils/validate.js` on edge inputs (invisible characters, phone separators, amounts, dates, names), matching `backend/tests/test_api_input_edges.py`; CI. No component or end-to-end tests |
 | Dynamic security scan | OWASP ZAP via `scripts/security/zap-api-scan.ps1` | Manual, staging only |
-| Contract drift | `scripts/security/openapi_diff.py` | Manual |
+| Contract drift | `scripts/security/openapi_diff.py` (`--strict` against this commit's backend, `--live` against the deployed API), `backend/tests/test_api_contract.py` | CI (`--strict` and the pytest in the `backend` job; `--live` in `live-api-contract.yml`) |
 
 ## Running the backend tests
 
@@ -81,7 +81,11 @@ Reports go to `zap-reports/` (`zap-report.html`, `.md`, `.json`). Use synthetic 
 ### API contract diff
 
 ```powershell
-python scripts/security/openapi_diff.py
+python scripts/security/openapi_diff.py            # report
+python scripts/security/openapi_diff.py --strict   # this commit's backend only; exit 1 on a broken call (CI)
+python scripts/security/openapi_diff.py --live https://<api-origin>   # probe the deployed API; exit 1 on a missing route
 ```
 
-Output sections: **OFFERED but never consumed** (backend routes the SPA doesn't call – e.g. listing `PUT`, need `DELETE`, depending on current state of `api.js`) and **CONSUMED but not offered** (broken frontend calls). It first tries `http://127.0.0.1:8000/openapi.json`, then imports the app offline (requires backend settings to be resolvable from `backend/.env`).
+A call is a method plus a path (`DELETE /users/me` is broken even when `GET /users/me` exists), read from each `request(...)` in `src/services/api.js`; a call the reader cannot parse stops the script rather than being skipped. Output sections: **OFFERED but never consumed** (backend operations the SPA doesn't call) and **CONSUMED but not offered** (broken frontend calls). Without `--strict` it first tries `http://127.0.0.1:8000/openapi.json` (whatever server runs there, possibly an older one), then imports the app offline; `--strict` always imports the app, which needs backend settings from the environment or `backend/.env`.
+
+`--live` exists because production serves no `/openapi.json`. It sends each call once without a token and, for writes, with an empty JSON body, so authentication or validation refuses it before any handler runs; only public reads run. A route counts as missing on FastAPI's bare `{"detail":"Not Found"}` 404, a 405, or a 422 about a path parameter (the call fell through to a neighbour such as `/listings/{listing_id}`). `backend/tests/test_api_contract.py` runs the same reader and the same `--live` classification against this commit's app in-process.

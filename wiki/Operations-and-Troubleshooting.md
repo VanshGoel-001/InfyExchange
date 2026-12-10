@@ -14,7 +14,7 @@ Verified from outside on **2026-11-12** (public requests only; no credentials us
 | `/docs` | 404 – docs disabled, so `ENVIRONMENT=production` is in effect |
 | CORS | `access-control-allow-origin: https://infyexchange.pages.dev` for that origin |
 | API headers | `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, strict API CSP, `X-Request-ID` present |
-| **HSTS** | **Absent** on 2026-11-12. The owner has since set `HSTS_ENABLED=true` on the service (not re-checked here). Confirm the `Strict-Transport-Security` header in the browser's Network panel |
+| **HSTS** | **Absent** on the API on 2026-11-12, 2026-12-09 and 2026-12-10 (`GET /health`); on 2026-12-10 the serving revision (`00017`, `b3f02af`) supports it, so `HSTS_ENABLED=true` is not set on the service. After setting it, confirm the `Strict-Transport-Security` header in the browser's Network panel |
 | Data | `GET /api/listings` returned `[]` – no listings posted yet |
 
 ## Health and status

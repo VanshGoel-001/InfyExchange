@@ -27,7 +27,8 @@ flowchart TD
 
 - The allowed-domain list is a **configuration switch** (`ALLOWED_EMAIL_DOMAINS`), defaulting to Gmail. Despite the community being Infosys-specific, the default does not restrict to a corporate domain.
 - **Sign in with Google** (optional, when `GOOGLE_CLIENT_ID` is set) creates an account on first use with only a name and an email. The user is sent to `/complete-profile` for phone, role and joining date; until that is saved they can browse but cannot post items or requests or send enquiries. Later they can change role and joining date from the profile page. Name, email and phone cannot be changed.
-- **Phone numbers** are Indian mobiles only. Spaces, hyphens and a leading `+91` are stripped, and what is left must match `^[6-9][0-9]{9}$` (ASCII digits). The bare 10 digits are stored. The SPA and the API apply the same rule; the API is authoritative. Numbers already stored from before this rule are not re-checked.
+- **Phone numbers** are Indian mobiles only. ASCII spaces, hyphens and a leading `+91` are stripped (a tab, no-break space or look-alike hyphen is refused, not removed), and what is left must match `^[6-9][0-9]{9}$` (ASCII digits). The bare 10 digits are stored. The SPA and the API apply the same rule; the API is authoritative. Numbers already stored from before this rule are not re-checked.
+- **Typed text, names, amounts and dates** follow one rule on both sides (`src/utils/validate.js`, checked by `scripts/checks/validate.check.mjs`; `backend/tests/test_api_input_edges.py`). Spaces and invisible format characters (zero-width space, ZWJ/ZWNJ, BOM) at either end are removed and never count towards a required field or a minimum length, so a title of only `U+200B` is blank; ZWJ/ZWNJ inside a word are kept. Names may use initials without spaces ("K.Ramesh") and ZWJ/ZWNJ between letters; digits, other symbols and link-like text ("x.com", "www") are refused. Prices and budgets are whole rupees in ASCII digits ("500.00" and "५००" are refused). The joining date must be a real calendar day and not in the future, at sign-up too.
 - A successful registration queues a **welcome email** to the new address (Google sign-up does not).
 - There is no email verification, password reset, password change or account deletion. (The README lists these as unsupported.)
 - Login failures are indistinguishable between "unknown email" and "wrong password" and are rate limited per IP and per account.
@@ -67,7 +68,7 @@ sequenceDiagram
     participant O as Owner
 
     B->>API: POST /interests/listing/{id} {message?}
-    API-->>O: bell notification + admin alert email
+    API-->>O: bell notification + enquiry email (admin alert only if ADMIN_ENQUIRY_ALERTS)
     alt owner declines (one tap)
         O->>API: PATCH /interests/{id}/reject {reply?}
         API-->>B: bell notification (with the reply)
@@ -91,14 +92,14 @@ sequenceDiagram
 - **Reminder:** a chat with no activity for 48 hours gets one in-app reminder to the owner (*Close deal* / *Still available*). Any new message or *Still available* re-arms it. A **pending** enquiry nobody answers for 7 days closes and the buyer is told.
 - **Contact privacy:** emails and phone numbers are never part of listing, interest, chat or notification payloads. The only route that returns them is `GET /interests/{id}/contact`, for a chatting enquiry and for the deal winner, to the owner or the interested user only. The one deliberate exception is outside the API: the admin alert email for an enquiry contains the enquirer's email so the admin can reply.
 - **One enquiry per user per listing**, enforced both in code (`409`) and by a unique constraint. A pending, chatting or declined enquiry stays final (a decline is the owner's explicit no). A **closed** one (the deal went to someone else, it expired after 7 days, or the item was returned) is **reopened** as a fresh pending enquiry when that person enquires again, as long as the item is Available: the same row is reused, its 7-day clock restarts and the owner is notified and the admin alerted again.
-- **Chat safety:** either person can report the other (admins read reports under *Admin → Reports*) and block them. A block silences all messages between the two accounts in both directions without saying who blocked whom, stops the blocked person from sending new enquiries, stops an earlier offer between them from being accepted, and takes contact details away from both sides until it is lifted.
+- **Chat safety:** either person can report the other (admins read reports under *Admin → Reports*) and block them. A block silences all messages between the two accounts in both directions without saying who blocked whom, stops the blocked person from sending new enquiries, stops an earlier enquiry or offer between them from being accepted, and takes contact details away from both sides until it is lifted.
 - A buyer sees their enquiries under "sent" with the item title, image, status and any decline reply; owners see them under "received". Both show an unread-message badge and an *Open chat* link.
 
 ## Notifications and email
 
 The **bell** in the header polls every 30 seconds and shows an unread count (hidden at 0). The panel shows the latest 20, grouped under New and Earlier; each row shows who did what, the listing or a plain-text message preview, and a relative time (full date on hover). Tapping a row marks it read, opens the chat, the enquiries page or the listing, and closes the panel; × deletes one, and "Clear all" (after "Clear all? Yes / No") deletes them all. Notifications expire after 30 days and are then deleted by the daily cleanup. Kinds: new enquiry, accepted, declined, closed-out, expired, deal closed, new message (once per unread run), price changed, item returned, item removed, buyer's answer, quiet-chat reminder.
 
-**Email** is deliberately small: a welcome email at registration and an alert to `ADMIN_EMAIL` for each enquiry. Sellers and buyers are told of everything else through the bell only. A failed send is stored for an admin to retry or discard (*Admin → Failed emails*).
+**Email** is deliberately small: a welcome email at registration and, only when `ADMIN_ENQUIRY_ALERTS` is on (off by default), an alert to `ADMIN_EMAIL` for each enquiry. Sellers and buyers are told of everything else through the bell only. A failed send is stored for an admin to retry or discard (*Admin → Failed emails*).
 
 ## Activity dashboard
 
@@ -154,7 +155,7 @@ Both listing and need creation look for an identical record from the same user i
 - **Confirm the email before posting.** A password account confirms its address with a 6-digit code before its first post or enquiry. The code is sent when the member asks for it, works for 10 minutes and burns after 5 wrong guesses. Google accounts and members from before this release are already confirmed.
 - **Forgotten password.** Email, then the code and a new password on the same page. Nothing secret is in the address bar. The answer never says whether an address has an account. Every other session is signed out.
 - **Listings never expire.** A listing stays until its owner or an admin removes it. Listings older than `LISTING_EXPIRY_DAYS` appear in the admin "Due for review" filter. Needs still expire after `NEED_EXPIRY_DAYS`.
-- **Emails between members.** The listing owner is emailed about a new enquiry; the buyer when it is accepted or declined; either person for the first unread chat message (the same throttle as the bell). These emails never contain an email address, a phone number or chat text. The admin alert is unchanged. A failed member email is stored for an admin and never stops the action.
+- **Emails between members.** The listing owner is emailed about a new enquiry; the buyer when it is accepted or declined; either person for the first unread chat message (the same throttle as the bell). These emails never contain an email address, a phone number or chat text. The admin alert is opt-in: it is sent only when `ADMIN_ENQUIRY_ALERTS` is on (default off) and `ADMIN_EMAIL` is set. A failed member email is stored for an admin and never stops the action.
 - **Daily digest.** Off until `DIGEST_ENABLED` is set and a scheduled job runs `python -m app.run_digest`. It goes at most once a day to members who kept it on, confirmed their email and were seen in the last 30 days, and only when someone else posted something new. The email has an unsubscribe link; the profile has a switch.
 - **Search.** Every word must match the title, description, brand, pickup place or a category keyword ("tt" finds table tennis bats). With PostgreSQL results are ranked (a title or brand match beats a description match), small typos and plurals match, and the listings page has sort chips. An empty result says "No results." and offers "Post a need for it", which opens the need form with the search text as the title.
 - **Profile photo.** Optional. Cropped to a small square; shown next to the member's name.

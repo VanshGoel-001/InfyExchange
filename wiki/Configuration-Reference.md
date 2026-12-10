@@ -33,7 +33,7 @@ The process fails at import if any of these is missing.
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | 10080 | 7 days |
 | `CORS_ORIGINS` | none (empty) | Comma-separated **exact** origins; never `*`. **Required in production**: the app refuses to start without it. (Vite dev runs on 5173 but proxies, so CORS is not used locally) |
 
-**Startup check:** in `ENVIRONMENT=production` the API refuses to start, and logs which setting is missing (never its value), if `SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS` or the `CLOUDINARY_*` values are empty, or if `EMAIL_PROVIDER=brevo` is set without `EMAIL_API_KEY`, `SENDER_EMAIL` and `ADMIN_EMAIL`. Outside production the same problems are only logged.
+**Startup check:** in `ENVIRONMENT=production` the API refuses to start, and logs which setting is missing (never its value), if `SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS` or the `CLOUDINARY_*` values are empty, or if `EMAIL_PROVIDER=brevo` is set without `EMAIL_API_KEY` and `SENDER_EMAIL` (and `ADMIN_EMAIL`, but only while `ADMIN_ENQUIRY_ALERTS` is on). Outside production the same problems are only logged.
 | `ALLOWED_EMAIL_DOMAINS` | `gmail.com` | Comma-separated; empty falls back to `gmail.com` |
 | `GOOGLE_CLIENT_ID` | empty | OAuth client ID of the Google Sign-In web client (public, not a secret). Empty switches "Sign in with Google" off (`POST /auth/google` answers `503`). Set by hand on the Cloud Run service; the deploy workflow does not touch it |
 | `ALLOWED_HOSTS` | empty | If non-empty, enables `TrustedHostMiddleware` with this comma-separated list |
@@ -68,7 +68,8 @@ Provider-agnostic: routes queue a background task; `services/email_service.py` p
 | `EMAIL_PROVIDER` | `console` | `console` prints the recipient, subject and a body preview to the log (local dev, or no account yet). `brevo` sends through Brevo's HTTPS API (`https://api.brevo.com/v3/smtp/email`, port 443). Any other value stops the app at startup |
 | `EMAIL_API_KEY` | empty | Brevo API key. A secret: Secret Manager in production, never the SPA |
 | `SENDER_EMAIL` | empty | Must be a sender verified in Brevo. With `brevo` selected, a missing key or sender logs a warning and falls back to the console adapter |
-| `ADMIN_EMAIL` | empty | Receives an alert for every enquiry (reply-to is the enquirer). Empty: a warning is logged and no alert is sent |
+| `ADMIN_ENQUIRY_ALERTS` | `false` | Email `ADMIN_EMAIL` an alert for every enquiry. Off: no alert is queued (the item's owner is still emailed) |
+| `ADMIN_EMAIL` | empty | Receives the enquiry alert (reply-to is the enquirer) while `ADMIN_ENQUIRY_ALERTS` is on. Required with brevo only then; empty with alerts on: a warning is logged and no alert is sent |
 
 Members are emailed for: the welcome (password sign-up only), confirmation, password-reset and delete-account codes, an enquiry received, accepted or declined, a new chat message (the first unread one of a burst), an offer received or accepted, and an optional daily digest (off by default). Every new enquiry also alerts `ADMIN_EMAIL`. Emails between members never contain an email address, a phone number or chat text. A failed send is logged with a traceback and stored in `failed_emails` for an admin to retry or discard; nothing is retried automatically. Set these variables on the Cloud Run service by hand; the deploy never touches them. With `EMAIL_PROVIDER=console` (the default) emails are only printed to the log.
 
@@ -128,10 +129,11 @@ Template: [.env.example](../.env.example). Caution: its comments still mention `
 
 ## GitHub Actions variables and secrets
 
-Used only by the legacy deploy workflows, which nothing calls today (see [CI/CD](CI-CD-and-Deployment.md)). The CI checks need none of them. Configured on the repository or the `neon-staging` environment.
+Used only by the legacy deploy workflows, which nothing calls today (see [CI/CD](CI-CD-and-Deployment.md)), except `API_ORIGIN`. The CI checks need none of them. Configured on the repository or the `neon-staging` environment.
 
 | Name | Type | Used by | Purpose |
 | --- | --- | --- | --- |
+| `API_ORIGIN` | variable (optional) | Live API contract workflow | Origin of the deployed API, without `/api` (e.g. `https://<service>.run.app`). Unset = the Cloud Run URL written in the workflow |
 | `GCP_PROJECT_ID` | variable | Cloud Run workflow | Google Cloud project |
 | `GCP_REGION` | variable | Cloud Run workflow | Region for Cloud Run and Artifact Registry |
 | `CLOUD_RUN_SERVICE` | variable | Cloud Run workflow | Service name |

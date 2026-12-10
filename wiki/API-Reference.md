@@ -13,6 +13,7 @@ Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json` – **availabl
 | Admin | Routes under `/api/admin` require `is_admin`; otherwise `403 Administrative privileges required.` |
 | Content type | JSON bodies, except `POST /api/listings` which is `multipart/form-data`. |
 | Validation errors | `422` with `{"detail": "<msg>"}` for one error or `{"detail": ["field: msg", ...]}` for several. |
+| Ids | Every id in a path, query or body is 1–2 147 483 647 (a PostgreSQL `integer`); anything else is a `422`, never a database error (`app/utils/ids.py`). |
 | Server errors | `500` with a generic `detail`; internals are logged, never returned. |
 | Pagination | `skip` (≥0, default 0) and `limit` (default 20 for public/user lists, 50 for admin lists; max 100, or 200 for most admin lists, 100 for audit logs). No total count on public lists. |
 | Ordering | Newest first (`created_at DESC`). |
@@ -123,10 +124,10 @@ Rate-limit buckets are keyed by `<scope>:<client IP>`, except those marked *per 
 | --- | --- |
 | `name` | 2–100 chars (trimmed before saving) |
 | `email` | valid email; lower-cased; must end with `@<domain>` for a domain in `ALLOWED_EMAIL_DOMAINS` (default `gmail.com`; an empty setting also falls back to `gmail.com`) |
-| `phone` | An Indian mobile number. Spaces, hyphens and a leading `+91` are stripped, then it must match `^[6-9][0-9]{9}$` (ASCII digits only). Stored as the bare 10 digits. 15-digit, 12-digit (`91…` without `+`), wrong-prefix and non-ASCII-digit input is a `422` |
+| `phone` | An Indian mobile number. ASCII spaces, hyphens and a leading `+91` are stripped (tabs, no-break spaces and look-alikes are refused), then it must match `^[6-9][0-9]{9}$` (ASCII digits only). Stored as the bare 10 digits. 15-digit, 12-digit (`91…` without `+`), wrong-prefix and non-ASCII-digit input is a `422` |
 | `password` | 8–100 chars, ≥1 letter and ≥1 digit |
 | `role` | `UserRole` |
-| `joining_date` | ISO date |
+| `joining_date` | ISO date, not in the future |
 
 Errors: `400` disallowed domain · `409 Email already registered` · `409 Phone number already registered` · `409 Email or phone number already registered` (two simultaneous registrations; the unique constraint caught the second) · `422` validation · `429` rate limit.
 
@@ -177,10 +178,10 @@ Body: `role` and/or `joining_date` (at least one). Name, email and phone are not
 
 | Field | Type | Rules |
 | --- | --- | --- |
-| `title` | string | 2–150 (at least 2 characters once surrounding spaces are removed; `422 title: …` otherwise) |
+| `title` | string | 2–150 (at least 2 characters once surrounding spaces and invisible format characters such as U+200B are removed; `422 title: …` otherwise) |
 | `category` | `ListingCategory` | required |
 | `listing_type` | `ListingType` | required |
-| `price` | int | 0 to 10 000 000, default 0 |
+| `price` | int | 0 to 10 000 000, default 0; ASCII digits only, spaces around them trimmed as the form trims them (`500.00` or `५००` is a `422`; the same for `PUT` price and a need's `budget`) |
 | `price_unit` | string | ≤30; only meaningful for `RENT` |
 | `condition` | `ItemCondition` | required |
 | `pickup_area_id` | int | required; an **active** pickup area (`422 Choose a pickup area from the list` otherwise). The old free-text `location` field is no longer read |
@@ -270,7 +271,7 @@ Each item also carries `listing_type`, `listing_status`, `decline_reply`, `deal_
 
 ### `PATCH /api/interests/{id}/accept` → `InterestResponse`
 
-Only the **listing owner** (`403`), only while `PENDING` (`400`), and only while the item is still `ACTIVE` (`400 This item is no longer available`). Sets `ACCEPTED` ("Chatting") and tells the buyer in the app. The listing stays Available and other enquiries are untouched, so an owner can chat with several people at once.
+Only the **listing owner** (`403`), only while `PENDING` (`400`), and only while the item is still `ACTIVE` (`400 This item is no longer available`). `403 You can no longer accept this enquiry` while either of the two has blocked the other (the wording does not say who). Sets `ACCEPTED` ("Chatting") and tells the buyer in the app. The listing stays Available and other enquiries are untouched, so an owner can chat with several people at once.
 
 ### `PATCH /api/interests/{id}/reject` → `InterestResponse`
 
