@@ -114,10 +114,13 @@ Admins can:
 | Deactivate/reactivate a user | `PATCH /admin/users/{id}` `{is_active}` | `UPDATE_USER` |
 | Promote/demote an admin | `PATCH /admin/users/{id}` `{is_admin}` | `UPDATE_USER` |
 | Change a listing's status | `PATCH /admin/listings/{id}/status?status=…` | `UPDATE_LISTING_STATUS` |
+| Pin / unpin a listing on the Home hero | `POST` / `DELETE /admin/listings/{id}/pin` | `PIN_LISTING_HERO` / `UNPIN_LISTING_HERO` |
 | Delete a listing | `DELETE /admin/listings/{id}` | `DELETE_LISTING` |
 | Delete a need | `DELETE /admin/needs/{id}` | `DELETE_NEED` |
 
 Safeguards: an admin cannot remove their own admin flag; no-op user updates are not logged; each log row stores actor, IP, target and a JSON details blob (e.g. before/after values, the listing title, the user's email). Deactivating a user takes effect on their next request because `get_current_user` reads `is_active` from the database every time.
+
+**Home hero pins.** The two cards beside the Home headline show the listings an admin pinned (Admin → Listings → Pin to Home), earliest pin first; any free slot falls back to the newest listing with a photo. Only an active listing with a photo can be pinned. With two pinned, pinning a third asks the admin which one it replaces; nothing is replaced automatically. A pin on a listing that is sold, rented, made unavailable or removed stops showing and frees its slot.
 
 Deactivation does **not** hide the user's existing listings from search; remove or change the status of those separately.
 

@@ -23,7 +23,7 @@ There is no TypeScript, state-management library, CSS framework, linter or test 
 
 | Path | Component (file) | Access |
 | --- | --- | --- |
-| `/` | `HomePage` | public: search, the type tiles (Sell, which opens the posting form, then Buy, Rent and Pick up free; Borrow is in Browse's type filter), latest listings, open requests |
+| `/` | `HomePage` | public: search, the type tiles (Sell, which opens the posting form, then Buy, Rent and Pick up free; Borrow is in Browse's type filter), the hero's two cards (admin-pinned listings first, then the newest with a photo; hidden on phones), latest listings, open requests |
 | `/login`, `/register` | `AuthPage` | public; `?next=` follows between the two |
 | `/forgot-password`, `/unsubscribe` | `AccessPages.jsx` | public |
 | `/listings` | `browse/ListingsPage` | public: filters live in the address |
@@ -34,7 +34,7 @@ There is no TypeScript, state-management library, CSS framework, linter or test 
 | `/inbox`, `/inbox/:key` | `inbox/InboxPage` | login: enquiries and offers, chat, the deal panel (`:key` is an enquiry id or `offer-<id>`). While an enquiry waits, its owner gets Accept and Decline in place of the message box; Decline opens the reply choices in the deal panel (a sheet on phones) |
 | `/me`, `/me/settings/:section` | `me/SettingsPage` | login: profile, account, notifications, your data |
 | `/me/listings`, `/me/requests` | `me/MyPostsPage` | login |
-| `/admin`, `/admin/:tab` | `AdminPage` | admin: overview, members, listings, requests, categories, removed, pickup areas, food courts, reports, failed emails, log |
+| `/admin`, `/admin/:tab` | `AdminPage` | admin: overview, members, listings (with Pin to Home / Unpin; a third pin asks which to replace through `useDialogs().choose`), requests, categories, removed, pickup areas, food courts, reports, failed emails, log |
 | `*` | `NotFoundPage` | public |
 
 Old addresses redirect, because emails and bookmarks use them: `/activity` to `/inbox`, `/chats/:id` to `/inbox/:id`, `/profile` and `/complete-profile` to `/me`, `/my-listings` to `/me/listings`, `/my-needs` to `/me/requests`. A redirect on first load must not cancel the session check, which is why `api.me` is sent with `keep: true`.

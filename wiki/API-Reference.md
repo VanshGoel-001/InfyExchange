@@ -61,6 +61,7 @@ Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json` – **availabl
 | GET | `/api/food-courts` | – | `read-food-courts` | Food courts shown on Night Cravings |
 | GET | `/api/listings` | – | `read-listings` | Search active listings |
 | GET | `/api/listings/facets` | – | `read-listings` | Counts per filter value for Browse |
+| GET | `/api/listings/pinned` | – | `read-listings` | Listings an admin pinned to the Home hero (active, with a photo, at most two, earliest pin first) |
 | GET | `/api/listings/me` | user | – | My listings (any status) |
 | GET | `/api/listings/{id}` | – | – | Listing detail |
 | PUT | `/api/listings/{id}` | owner | `action` (per user) | Change the price (the only editable field) |
@@ -91,6 +92,8 @@ Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json` – **availabl
 | PATCH | `/api/admin/users/{id}` | admin | `admin` | Activate/deactivate, grant/revoke admin |
 | GET | `/api/admin/listings` | admin | `admin` | List/search all listings |
 | PATCH | `/api/admin/listings/{id}/status` | admin | `admin` | Set listing status |
+| POST | `/api/admin/listings/{id}/pin` | admin | `admin` | Pin a listing to the Home hero |
+| DELETE | `/api/admin/listings/{id}/pin` | admin | `admin` | Unpin it |
 | DELETE | `/api/admin/listings/{id}` | admin | `admin` | Remove listing |
 | GET | `/api/admin/needs` | admin | `admin` | List/search all needs |
 | DELETE | `/api/admin/needs/{id}` | admin | `admin` | Remove need |
@@ -393,6 +396,8 @@ The router-level dependencies run `get_current_admin` and the `admin` rate limit
 
 - `GET /api/admin/listings?status_filter&search&skip&limit(≤200)` → `{total, items[]}` with owner name/email and `image_count`.
 - `PATCH /api/admin/listings/{id}/status?status=<ListingStatus>` – **status is a query parameter, not a body**. Audit: `UPDATE_LISTING_STATUS` with old/new status.
+- `POST /api/admin/listings/{id}/pin` – body `{"replace_listing_id": <id>}` (optional). Pins the listing to the Home hero. Only an `ACTIVE` listing with at least one photo (`400` otherwise). Two slots: with two already shown, `409 "Two listings are already pinned. Choose one to replace."` unless `replace_listing_id` names one of them (`400` if it is not pinned). Pinning an already-pinned listing is a no-op `200`. Audit: `PIN_LISTING_HERO`, plus `UNPIN_LISTING_HERO` for a replaced pin. A pin on a listing that later stops being `ACTIVE` is not shown and does not take a slot.
+- `DELETE /api/admin/listings/{id}/pin` – unpins (no-op if not pinned); audit: `UNPIN_LISTING_HERO`. `GET /api/admin/listings` rows carry `hero_pinned` (true only while the pin is shown).
 - `DELETE /api/admin/listings/{id}` – removes the row (cascading); audit: `DELETE_LISTING`. *It does not delete the Cloudinary images* (see [Known Limitations](Known-Limitations-and-Gaps.md)).
 
 ### Needs

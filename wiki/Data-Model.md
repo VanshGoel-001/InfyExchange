@@ -1,6 +1,6 @@
 # Data Model
 
-Twenty tables, all defined with SQLAlchemy 2 declarative models in `backend/app/models/`. Revisions: `ee1edd3df3f3` initial schema (2026-10-19) → `b7c41d9e5a20` Google sign-in → `c3a8f1d27b64` enquiry deal flow, chat, notifications, blocks, reports → `d5b2e9a14c70` failed emails → `e7a3c1d94b52` pickup areas → `f2c9a6b17d34` notification actor, listing title and detail → `h4e2c9f63b17` notification expiry → `i5f3d0a74c28` idempotency keys and removal record → `j6a4e1b85d39` accounts (phone history, email codes, digest, avatars) and listing brand → `k7b5f2c96e41` categories → `l8c6a3d07f52` ranked search → `m9d7b4e18a63` listing reports and need offers → `n0e8c5f29b74` the Drinks subcategory (data only) → `o1f9d6a30c85` food courts.
+Twenty tables, all defined with SQLAlchemy 2 declarative models in `backend/app/models/`. Revisions: `ee1edd3df3f3` initial schema (2026-10-19) → `b7c41d9e5a20` Google sign-in → `c3a8f1d27b64` enquiry deal flow, chat, notifications, blocks, reports → `d5b2e9a14c70` failed emails → `e7a3c1d94b52` pickup areas → `f2c9a6b17d34` notification actor, listing title and detail → `h4e2c9f63b17` notification expiry → `i5f3d0a74c28` idempotency keys and removal record → `j6a4e1b85d39` accounts (phone history, email codes, digest, avatars) and listing brand → `k7b5f2c96e41` categories → `l8c6a3d07f52` ranked search → `m9d7b4e18a63` listing reports and need offers → `n0e8c5f29b74` the Drinks subcategory (data only) → `o1f9d6a30c85` food courts → `p2a0e7b41d96` hero pins (`listings.hero_pinned_at`).
 
 ## Entity-relationship diagram
 
@@ -46,6 +46,7 @@ erDiagram
         enum status
         datetime created_at
         datetime expires_at
+        datetime hero_pinned_at
     }
     LISTING_IMAGES {
         int id PK
@@ -133,6 +134,7 @@ Relationships `listings`, `needs`, `interests` all use `cascade="all, delete-orp
 | `description` | text | |
 | `status` | enum `listingstatus` | default `ACTIVE`, indexed |
 | `created_at`, `expires_at` | timestamp | both indexed; expiry = creation + 30 days |
+| `hero_pinned_at` | timestamp | nullable; set when an admin pins the listing to the Home hero (earliest pin shown first; shown only while `ACTIVE` with a photo) |
 
 ### `food_courts`
 

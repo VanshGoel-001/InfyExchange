@@ -245,6 +245,8 @@ export const api = {
   // One page of listings with the number that match in all: { items, total }.
   listingsPage: (query) => request(`/listings?${new URLSearchParams(query)}`, { withTotal: true }),
   listingFacets: (query) => request(`/listings/facets?${new URLSearchParams(query)}`),
+  // Listings an admin pinned to the Home hero (active, with a photo, at most two).
+  pinnedListings: () => request('/listings/pinned'),
   pickupAreas: () => request('/pickup-areas'),
   foodCourts: () => request('/food-courts'),
   categories: () => request('/categories'),
@@ -304,6 +306,9 @@ export const api = {
   adminUpdateUser: (id, body, token) => request(`/admin/users/${id}`, { method: 'PATCH', body, token }),
   adminListings: (query, token) => request(`/admin/listings${query ? `?${new URLSearchParams(query)}` : ''}`, { token }),
   adminListingStatus: (id, status, token) => request(`/admin/listings/${id}/status?status=${status}`, { method: 'PATCH', token }),
+  // With two already pinned, `replaceId` names the pin that gives way (the API answers 409 otherwise).
+  adminPinListing: (id, replaceId, token) => request(`/admin/listings/${id}/pin`, { method: 'POST', body: replaceId ? { replace_listing_id: replaceId } : {}, token }),
+  adminUnpinListing: (id, token) => request(`/admin/listings/${id}/pin`, { method: 'DELETE', token }),
   // An admin removal always carries the reason the owner will be shown.
   adminDeleteListing: (id, reason, token) => request(`/admin/listings/${id}`, { method: 'DELETE', body: { reason }, token }),
   adminNeeds: (query, token) => request(`/admin/needs${query ? `?${new URLSearchParams(query)}` : ''}`, { token }),

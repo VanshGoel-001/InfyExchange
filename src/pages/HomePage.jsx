@@ -58,9 +58,13 @@ export default function HomePage() {
   const [notice, setNotice] = useState('');
   const latest = useLoad(() => api.listings({ limit: 4 }), []);
   const needs = useLoad(() => api.needs({ limit: 3 }), []);
+  const pinned = useLoad(() => api.pinnedListings(), []);
   const listings = Array.isArray(latest.data) ? latest.data : [];
-  // The two tilted cards beside the headline are real recent listings, never made-up ones.
-  const showcase = [...listings].sort((a, b) => Boolean(b.image_url) - Boolean(a.image_url)).slice(0, 2);
+  const pins = Array.isArray(pinned.data) ? pinned.data : [];
+  // The two tilted cards beside the headline: listings an admin pinned first, then real recent ones (photos first)
+  // for any free slot. Never made-up ones.
+  const recent = listings.filter((item) => !pins.some((pin) => pin.id === item.id)).sort((a, b) => Boolean(b.image_url) - Boolean(a.image_url));
+  const showcase = [...pins, ...recent].slice(0, 2);
 
   const go = (event) => {
     event.preventDefault();
