@@ -123,9 +123,23 @@ Where to look for what: endpoints & rules â†’ `wiki/API-Reference.md`; tables â†
 
 ---
 
+## Change workflow (standing instruction from the owner, 2026-12-10)
+
+Every fix or feature, however small, goes through an issue and a pull request:
+
+1. **Issue first.** Open a GitHub issue: what is wrong or wanted, where, and how it will be checked.
+2. **Branch** from `deploy/neon-cloudrun-cloudflare-pages` and commit there (failing test first, as above).
+3. **Pull request** into `deploy/neon-cloudrun-cloudflare-pages`; its description says `Closes #<issue>`.
+4. **Review it yourself.** Read the whole diff: every hunk traces to the issue. Wait for every check, including ones the ruleset does not require (CodeQL, Dependency review), and fix or explain any red one.
+5. **Merge it yourself** with a rebase merge (no merge commit), pinned to the reviewed head: `gh pr merge <n> --rebase --match-head-commit <full sha>`. Then prove the deploy branch's tree equals the PR head's tree, check the live site or API, and delete the branch. The issue closes with the merge.
+
+Stop and ask the owner before merging when the PR:
+- adds or changes an Alembic migration (test it on a Neon branch first: production runs migrations at startup);
+- touches production data or infrastructure, deletes files, drops or renames columns, or bumps a dependency's major version.
+
 ## Ask first (outward-facing or hard to reverse)
 
-- **Pushing is deploying.** A push to `deploy/neon-cloudrun-cloudflare-pages` updates the live Cloud Run service (a Cloud Build trigger) and the Pages site (Cloudflare's Git integration) with no approval step; CI runs alongside but no longer gates or performs the deploy. Never push, open PRs, force-push, rebase shared branches, or trigger workflows without being asked. Commit only when asked.
+- **Merging is deploying.** The deploy branch accepts changes only through a pull request with the required checks (a GitHub ruleset). A merge updates Cloud Run (Cloud Build trigger; traffic follows the latest revision) and the Pages site with no further approval. Never force-push, rebase shared branches, bypass the ruleset, or merge outside the workflow above.
 - Anything touching production data or infrastructure: Neon, Secret Manager, Cloud Run settings, Cloudflare, GitHub environments/secrets, Cloudinary assets. Prefer giving the user the exact command to run.
 - Deleting files, dropping/renaming columns, rewriting history, dependency major-version bumps.
 - Don't run ZAP or load tests against production. Use synthetic data only.
