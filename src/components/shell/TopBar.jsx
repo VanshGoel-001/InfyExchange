@@ -22,6 +22,7 @@ export default function TopBar() {
       <div className="ix-top-in">
         <Logo />
         <nav className="ix-nav" aria-label="Main">
+          <NavLink to="/" end className={link}>Home</NavLink>
           <NavLink to="/listings" className={link}>Browse</NavLink>
           <NavLink to="/needs" className={link}>Requests</NavLink>
           <NavLink to="/inbox" className={link}>Inbox{unread > 0 && <span className="ix-badge" aria-label={`${unread} unread messages`}>{unread}</span>}</NavLink>

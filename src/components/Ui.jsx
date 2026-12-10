@@ -99,9 +99,10 @@ export function FormError({ children, failure, onRetry }) {
 }
 
 /** One-time success message handed over by the previous page: navigate(path, { state: { notice } }). */
-export function Flash() {
+export function Flash({ children }) {
   const { state } = useLocation();
-  return state?.notice ? <p role="status" className="flash">{state.notice}</p> : null;
+  // `children`: optional next steps shown after the message (e.g. links back to Home after posting).
+  return state?.notice ? <p role="status" className="flash">{state.notice}{children && <> {children}</>}</p> : null;
 }
 
 const TOAST_MS = 12000;

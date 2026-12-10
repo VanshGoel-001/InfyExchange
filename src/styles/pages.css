@@ -189,6 +189,7 @@
   .ld-photo .gallery-thumbs, .ld-badge { display: none; }
   .ld-round { display: inline-flex; position: absolute; top: var(--space-3); z-index: 2; width: var(--target-min); height: var(--target-min); border-radius: var(--radius-pill); border: 0; align-items: center; justify-content: center; background: var(--surface-card); color: var(--text-primary); box-shadow: var(--shadow-sm); cursor: pointer; }
   .ld-back { left: var(--space-4); }
+  .ld-home { left: calc(var(--space-4) + var(--target-min) + var(--space-2)); }
   .ld-save { right: var(--space-4); }
   .ld-save[aria-pressed="true"] { color: var(--brand); }
   .ld-side { margin-top: calc(-1 * var(--space-8)); position: relative; top: auto; z-index: 1; background: var(--surface-page); border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding-top: var(--space-4); }

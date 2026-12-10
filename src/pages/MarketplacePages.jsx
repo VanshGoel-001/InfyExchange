@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { Field, Flash, FormError, PhoneField } from '../components/Ui';
 import VerifyEmail from '../components/VerifyEmail';
 import Gallery from '../components/Gallery';
@@ -223,6 +223,8 @@ function Similar({ item }) {
 
 function ListingDetail({ id }) {
   const navigate = useNavigate();
+  // Arrived straight from the posting form (it hands over a "your listing is live" notice).
+  const justPosted = Boolean(useLocation().state?.notice);
   const saved = useSaved(Number(id));
   const sheet = useRef(null);
   const phone = useMediaQuery('(max-width: 639px)');
@@ -276,7 +278,7 @@ function ListingDetail({ id }) {
 
   return (
     <main className="ld">
-      <Flash />
+      <Flash><Link to="/">Back to Home</Link> · <Link to="/me/listings">Your posts</Link></Flash>
       <nav className="ld-crumbs" aria-label="Breadcrumb">
         <Link to="/listings"><Icon name="left" size={16} />Browse</Link>
         {found?.main && found.main.label !== found.label && <><span>/</span><Link to={`/listings?category=${found.main.slug}`}>{found.main.label}</Link></>}
@@ -288,7 +290,9 @@ function ListingDetail({ id }) {
         <div className="ld-photo">
           <SectionBoundary name="photos" context="generic"><Gallery images={item.images} title={item.title} category={item.category} /></SectionBoundary>
           <span className="ld-badge"><Badge tone={tone} /></span>
-          <button type="button" className="ld-round ld-back" aria-label="Back" onClick={() => navigate(-1)}><Icon name="left" /></button>
+          {/* Back goes Home when the previous page is the just-submitted posting form, or there is none on this site (a shared link). */}
+          <button type="button" className="ld-round ld-back" aria-label="Back" onClick={() => (justPosted || !(window.history.state?.idx > 0) ? navigate('/') : navigate(-1))}><Icon name="left" /></button>
+          <Link className="ld-round ld-home" to="/" aria-label="Home"><Icon name="home" /></Link>
           <button type="button" className="ld-round ld-save" aria-pressed={saved} aria-label={saved ? 'Remove from saved' : 'Save listing'} onClick={() => toggleSaved(item.id)}>
             <Icon name="heart" filled={saved} />
           </button>
