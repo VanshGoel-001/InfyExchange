@@ -587,6 +587,38 @@ def get_listing_facets(
         return run()
 
 
+HERO_SLOTS = 2
+
+
+def pinned_hero_query():
+    """The listings pinned to the Home hero that can still be shown: active and with a photo, earliest pin first.
+    A pin on a listing that stopped being active is simply not shown and does not take a slot."""
+    return (
+        select(Listing)
+        .where(
+            Listing.hero_pinned_at.is_not(None),
+            Listing.status == ListingStatus.ACTIVE,
+            Listing.images.any(),
+        )
+        .order_by(Listing.hero_pinned_at)
+    )
+
+
+@router.get(
+    "/pinned",
+    response_model=list[ListingResponse],
+)
+def get_pinned_listings(request: Request, db: Session = Depends(get_db)):
+    read_limiter.enforce(
+        client_key(request, "read-listings"),
+        "Too many requests. Please slow down.",
+    )
+    listings = db.scalars(
+        pinned_hero_query().options(joinedload(Listing.owner), selectinload(Listing.images)).limit(HERO_SLOTS)
+    ).unique().all()
+    return [_serialize_listing(listing) for listing in listings]
+
+
 @router.get(
     "/me",
     response_model=list[ListingResponse],

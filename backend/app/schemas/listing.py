@@ -7,6 +7,7 @@ from app.utils.enums import (
     ListingStatus,
     ListingType,
 )
+from app.utils.ids import BodyId
 from app.utils.money import whole_rupees
 
 
@@ -66,3 +67,9 @@ class ListingUpdate(BaseModel):
     price: int = Field(ge=1, le=10_000_000)
 
     _whole = field_validator("price", mode="before")(whole_rupees)
+
+
+class HeroPin(BaseModel):
+    """Pin a listing to the Home hero. With two already pinned, name the one it replaces."""
+
+    replace_listing_id: BodyId | None = None

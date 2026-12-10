@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import desc, func, select, update
 from sqlalchemy.orm import Session, aliased, joinedload, selectinload
@@ -31,7 +31,9 @@ from app.schemas.pickup_area import (
     PickupAreaUpdate,
 )
 from app.schemas.category import CategoryChange, CategoryCreate, CategoryMerge, CategoryUpdate
+from app.schemas.listing import HeroPin
 from app.schemas.removal import AdminRemoval
+from app.routers.listings import HERO_SLOTS, pinned_hero_query
 from app.services import categories, email_service
 from app.services.cloudinary import delete_image
 from app.services.notify import notify, short
@@ -292,6 +294,8 @@ def get_all_listings(
                 "created_at": l.created_at,
                 "review_due": l.created_at <= review_before,
                 "image_count": len(l.images),
+                # True only while the pin is shown (active, with a photo), so the button never claims a hidden pin.
+                "hero_pinned": l.hero_pinned_at is not None and l.status == ListingStatus.ACTIVE and bool(l.images),
             }
             for l in listings
         ],
@@ -326,6 +330,65 @@ def change_listing_status(
     categories.invalidate_counts()
 
     return {"message": "Listing status updated", "listing_id": listing_id, "status": status}
+
+
+@router.post("/listings/{listing_id}/pin")
+def pin_listing_to_hero(
+    listing_id: PathId,
+    request: Request,
+    data: HeroPin | None = Body(None),
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    listing = db.scalar(select(Listing).options(selectinload(Listing.images)).where(Listing.id == listing_id))
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+    # The hero shows photo cards of things that are still available.
+    if listing.status != ListingStatus.ACTIVE or not listing.images:
+        raise HTTPException(status_code=400, detail="Only an active listing with a photo can be pinned to the Home page.")
+
+    shown = db.scalars(pinned_hero_query()).all()
+    if any(pinned.id == listing.id for pinned in shown):
+        return {"listing_id": listing.id, "hero_pinned": True}
+
+    ip_address = request.client.host if request.client else None
+    replace_id = data.replace_listing_id if data else None
+    if replace_id is not None:
+        replaced = next((pinned for pinned in shown if pinned.id == replace_id), None)
+        if replaced is None:
+            raise HTTPException(status_code=400, detail="That listing is not pinned to the Home page.")
+        replaced.hero_pinned_at = None
+        shown = [pinned for pinned in shown if pinned.id != replace_id]
+        log_admin_action(db=db, actor_id=current_admin.id, action="UNPIN_LISTING_HERO", target_type="LISTING",
+                         target_id=str(replaced.id), ip_address=ip_address, details={"title": replaced.title, "replaced_by": listing.id})
+    # The admin chooses which pin gives way; nothing is replaced on its own.
+    if len(shown) >= HERO_SLOTS:
+        raise HTTPException(status_code=409, detail="Two listings are already pinned. Choose one to replace.")
+
+    listing.hero_pinned_at = datetime.utcnow()
+    log_admin_action(db=db, actor_id=current_admin.id, action="PIN_LISTING_HERO", target_type="LISTING",
+                     target_id=str(listing.id), ip_address=ip_address, details={"title": listing.title})
+    db.commit()
+    return {"listing_id": listing.id, "hero_pinned": True}
+
+
+@router.delete("/listings/{listing_id}/pin")
+def unpin_listing_from_hero(
+    listing_id: PathId,
+    request: Request,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    listing = db.get(Listing, listing_id)
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+    if listing.hero_pinned_at is not None:
+        listing.hero_pinned_at = None
+        log_admin_action(db=db, actor_id=current_admin.id, action="UNPIN_LISTING_HERO", target_type="LISTING",
+                         target_id=str(listing.id), ip_address=request.client.host if request.client else None,
+                         details={"title": listing.title})
+        db.commit()
+    return {"listing_id": listing.id, "hero_pinned": False}
 
 
 @router.delete("/listings/{listing_id}")
