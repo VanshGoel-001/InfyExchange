@@ -114,6 +114,12 @@ class Listing(Base):
         index=True,
     )
 
+    # Set when an admin pins the listing to the Home page hero (at most two shown, earliest pin first).
+    hero_pinned_at: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True,
+    )
+
     owner = relationship(
         "User",
         back_populates="listings",
