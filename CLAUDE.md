@@ -78,7 +78,7 @@ Where to look for what: endpoints & rules → `wiki/API-Reference.md`; tables �
 
 **Security**
 - Every non-public route uses `Depends(get_current_user)`; admin routes inherit `get_current_admin` from the admin router. Ownership is checked explicitly (`owner_id != current_user.id → 403`). New write/reveal endpoints get a rate-limit bucket.
-- **Contact details (email/phone) leave the API only via `GET /interests/{id}/contact`**, only for a chatting (`ACCEPTED`) enquiry or the deal winner, only to the listing owner or the interested user, and not while either has blocked the other. Never add them to listing/interest/need/chat/notification payloads. The one exception is outside the API: the admin enquiry alert email carries the enquirer's address (reply-to), by decision.
+- **Contact details (email/phone) leave the API only via `GET /interests/{id}/contact`**, only for a chatting (`ACCEPTED`) enquiry or the deal winner, only to the listing owner or the interested user, and not while either has blocked the other. Never add them to listing/interest/need/chat/notification payloads. The one exception is outside the API: the admin enquiry alert email, which is opt-in (`ADMIN_ENQUIRY_ALERTS`, off by default), carries the enquirer's address (reply-to), by decision.
 - Never log or return passwords, tokens, DB URLs, Cloudinary secrets, or stack traces. Error `detail` strings are user-facing – keep them generic for server faults.
 - JWT decoding keeps the algorithm pinned; password hashing stays Argon2id. CORS origins stay an explicit list – never `*`.
 - Admin mutations call `log_admin_action(...)` before `db.commit()`.

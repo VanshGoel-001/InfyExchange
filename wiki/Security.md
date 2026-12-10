@@ -83,7 +83,7 @@ Other API hardening: docs/OpenAPI disabled in production; optional `TrustedHostM
 
 The SPA is on a different origin from the API, so API headers do not protect it. `vite.config.js` generates `dist/_headers` with nosniff, frame denial, referrer and permissions policies, immutable caching for hashed assets, `no-cache` for `index.html`, and a CSP (details in [Frontend Guide](Frontend-Guide.md#generated-dist_headers-cloudflare-pages)).
 
-**CSP rollout:** the policy currently ships as `Content-Security-Policy-Report-Only`. To enforce: exercise login, listing creation with image upload, admin, and navigation with the browser console open; confirm there are no violation reports; set `CSP_ENFORCE = true` in `vite.config.js`; redeploy Pages. After HTTPS is confirmed, uncomment/enable HSTS on Pages and ramp it like the API's (runbook §5.3–5.4).
+**CSP rollout:** the policy currently ships as `Content-Security-Policy-Report-Only`. Two report-only violations seen on the live `/login` on 2026-12-09 would break if enforced as written: Google Sign-In applies inline styles (`style-src`), and Cloudflare Web Analytics, which Pages injects, loads `static.cloudflareinsights.com` and posts to `cloudflareinsights.com` (`script-src`, `connect-src`). To enforce: exercise login, listing creation with image upload, admin, and navigation with the browser console open; confirm there are no violation reports; set `CSP_ENFORCE = true` in `vite.config.js`; redeploy Pages. After HTTPS is confirmed, uncomment/enable HSTS on Pages and ramp it like the API's (runbook §5.3–5.4).
 
 ## Rate limiting
 
@@ -130,4 +130,4 @@ See [Known Limitations & Gaps](Known-Limitations-and-Gaps.md) for code-level iss
 ## Dynamic scanning and API diffing
 
 - `scripts/security/zap-api-scan.ps1` runs OWASP ZAP (`ghcr.io/zaproxy/zaproxy:stable`) in Docker, in `openapi` mode (API scan from `/openapi.json`) or `baseline` mode (passive SPA scan), writing HTML/MD/JSON reports to `zap-reports/` (git-ignored). Exit code 0 = pass, 1 = alerts at threshold. Use a **staging** API with docs enabled and synthetic data; never scan production.
-- `scripts/security/openapi_diff.py` compares routes offered by the backend (live `/openapi.json` or, offline, by importing the app) with paths consumed in `src/services/api.js`, listing dead backend routes and broken frontend calls.
+- `scripts/security/openapi_diff.py` compares the operations the backend offers (method + path) with the calls in `src/services/api.js`, listing dead backend routes and broken frontend calls. CI runs it with `--strict` against the commit's own backend; `live-api-contract.yml` runs it with `--live` against the deployed API (unauthenticated, empty-body probes only), because the site and the API deploy separately and production has no `/openapi.json` ([Testing](Testing.md#api-contract-diff)).

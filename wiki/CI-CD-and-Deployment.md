@@ -18,7 +18,7 @@ Dependabot (`.github/dependabot.yml`) opens grouped weekly update PRs for GitHub
 flowchart TD
     subgraph CI[ci.yml - every push/PR]
       F[frontend<br/>npm ci, audit, build]
-      Bk[backend<br/>pytest, bandit, pip-audit]
+      Bk[backend<br/>pytest, route check, bandit, pip-audit]
       S[secret-scan<br/>gitleaks, full history]
       D[dependency-review<br/>PRs only]
       Q[codeql<br/>JS/TS + Python]
@@ -39,7 +39,7 @@ Because CI no longer gates the deploy, a red check does not stop a release: look
 | Job | What it runs |
 | --- | --- |
 | `frontend` | Node 22, `npm ci`, `npm audit --audit-level=high`, `npm run build` |
-| `backend` | Python 3.12 in `backend/`: upgrade pip/setuptools/wheel/certifi, `pip install -r requirements-dev.txt`, `python -m pytest -q`, `python -m bandit -r app -q`, `python -m pip_audit -r requirements.txt` |
+| `backend` | Python 3.12 in `backend/`: upgrade pip/setuptools/wheel/certifi, `pip install -r requirements-dev.txt`, `python -m pytest -q`, `python ../scripts/security/openapi_diff.py --strict` (fails when `src/services/api.js` calls a method + path this commit's backend does not serve), `python -m bandit -r app -q`, `python -m pip_audit -r requirements.txt` |
 | `secret-scan` | Downloads Gitleaks 8.30.1, verifies its SHA-256, scans all history with redaction; any finding fails |
 | `dependency-review` | `actions/dependency-review-action`, fails on severity high+ |
 | `codeql` | Matrix `javascript-typescript`, `python`; query suites `security-extended,security-and-quality`; needs `security-events: write` |
@@ -47,6 +47,12 @@ Because CI no longer gates the deploy, a red check does not stop a release: look
 | `deployment-config` | `docker compose config -q` in `backend/` and `docker build` of the API image |
 
 All third-party actions are pinned to full commit SHAs (the version is kept in a trailing comment).
+
+### Live API contract (`live-api-contract.yml`)
+
+The `--strict` check only proves the code agrees with itself. Production can still disagree, because the site and the API are deployed by different services and either can fail on its own. On 2026-12-09 the API answered with exactly the routes of commit `d620bfb` (59 operations, probed one by one), while the deploy branch was at `b3f02af` and the live site called 32 operations that API did not have. The cause (confirmed 2026-12-10 with `gcloud run revisions list` and `gcloud builds list`): every build since 2026-12-07 succeeded and its revision became Ready, but **traffic was pinned to revision `infyexchange-api-00012-6z6`** (`d620bfb`) instead of following the latest revision, so each new revision got 0%. New revisions still ran their migrations at startup, so Neon moved ahead while the old code served it, which was safe only because migrations stay backward-compatible. Fix and prevention: `gcloud run services update-traffic infyexchange-api --region asia-southeast1 --to-latest` (traffic then follows every new revision), and the **Live API contract** workflow below to catch it if it happens again.
+
+`live-api-contract.yml` runs `openapi_diff.py --live` against `vars.API_ORIGIN` (or the Cloud Run URL written in the workflow) every 6 hours, on demand, and 10 minutes after a push to the deploy branch (Cloud Build deploys on its own and can lag). It fails when the deployed API does not serve a call the checked-out `api.js` makes. Its probes carry no token and empty bodies; see [Testing](Testing.md#api-contract-diff).
 
 ## Legacy: API deployment workflow (`cloud-run-deploy.yml`, not used)
 
@@ -90,7 +96,7 @@ The GitHub variables and secrets listed in the [Configuration Reference](Configu
 ## Releasing
 
 1. Push to the deploy branch. CI runs; Cloud Build and Cloudflare Pages deploy on their own, with no approval step.
-2. Check the new Cloud Run revision is Ready and `/health` returns 200.
+2. Check the new Cloud Run revision is Ready and `/health` returns 200, then run the **Live API contract** workflow (or `python scripts/security/openapi_diff.py --live <api-origin>`): `/health` stays 200 on an old revision, so it cannot tell you the new one is serving.
 3. Check the Pages deployment finished.
 4. Smoke test from the Pages origin: register/login, create a listing with an image, send and accept an interest, reveal contact, and (with an admin) open `/admin`. Confirm `/docs` returns 404 on the API and that CORS rejects another origin. Use synthetic accounts and data.
 
