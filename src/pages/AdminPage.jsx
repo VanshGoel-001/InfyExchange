@@ -51,6 +51,8 @@ const FILTERS = {
 const LOG_ACTIONS = {
   UPDATE_USER: 'Changed a member',
   UPDATE_LISTING_STATUS: 'Changed a listing’s availability',
+  PIN_LISTING_HERO: 'Pinned a listing to the Home page',
+  UNPIN_LISTING_HERO: 'Unpinned a listing from the Home page',
   DELETE_LISTING: 'Deleted a listing',
   DELETE_NEED: 'Deleted a request',
   CREATE_CATEGORY: 'Added a category',
@@ -309,6 +311,36 @@ export default function AdminPage() {
       reload: 'listings',
     });
 
+  // Two Home slots. When both are taken the admin picks which pin this one replaces; nothing is replaced on its own.
+  const pinListing = async (item) => {
+    setError(null);
+    const pinned = await safe(api.pinnedListings());
+    if (!pinned.ok) return setError(pinned.error);
+    let replace = null;
+    if (pinned.data.length >= 2) {
+      replace = await dialogs.choose(
+        `Two listings are already pinned to the Home page.\nChoose the one “${item.title}” replaces.`,
+        pinned.data.map((listing) => ({ value: listing.id, label: listing.title })),
+        { confirmLabel: 'Replace' }
+      );
+      if (!replace) return undefined;
+    }
+    return act({
+      id: item.id,
+      call: () => api.adminPinListing(item.id, replace, token),
+      done: `“${item.title}” is pinned to the Home page.`,
+      reload: 'listings',
+    });
+  };
+
+  const unpinListing = (item) =>
+    act({
+      id: item.id,
+      call: () => api.adminUnpinListing(item.id, token),
+      done: `“${item.title}” is no longer pinned to the Home page.`,
+      reload: 'listings',
+    });
+
   // A removal has to say why: the owner is shown this text, and it is kept in the Admin log and the Removed tab.
   const askReason = (what) => dialogs.prompt(
     `Why are you deleting ${what} for good?\nThe owner will be shown this reason. It is also recorded in the Admin log.`,
@@ -552,7 +584,7 @@ export default function AdminPage() {
               </div>
               {rows.listings.items.map((item) => (
                 <div className="table-row" key={item.id} style={{ '--cols': '2fr 1.2fr .8fr 1.2fr .7fr .8fr' }}>
-                  <b>{item.title} {item.review_due && <Pill tone="pending">Due for review</Pill>} <small>{item.owner_name} · {item.owner_email}</small></b>
+                  <b>{item.title} {item.hero_pinned && <Pill tone="blue">On Home</Pill>} {item.review_due && <Pill tone="pending">Due for review</Pill>} <small>{item.owner_name} · {item.owner_email}</small></b>
                   <small>{categoryLabel(item.category)} · {labelOf(LISTING_TYPES, item.listing_type)}</small>
                   <b>{formatPrice(item.price)}</b>
                   <span>
@@ -569,6 +601,9 @@ export default function AdminPage() {
                   </span>
                   <small>{item.image_count} {item.image_count === 1 ? 'photo' : 'photos'}</small>
                   <span>
+                    {item.hero_pinned
+                      ? <button className="outline compact" disabled={busyId === item.id} onClick={() => unpinListing(item)}>Unpin</button>
+                      : item.status === 'ACTIVE' && item.image_count > 0 && <button className="outline compact" disabled={busyId === item.id} onClick={() => pinListing(item)}>Pin to Home</button>}
                     <button className="outline compact" disabled={busyId === item.id} onClick={() => setRecategorise({ kind: 'LISTING', item })}>Category</button>
                     <button className="danger compact" disabled={busyId === item.id} onClick={() => removeListing(item)}>Delete</button>
                   </span>
