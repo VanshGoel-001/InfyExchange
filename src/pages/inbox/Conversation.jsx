@@ -79,6 +79,7 @@ export default function Conversation({ id, enquiry, onChange }) {
   const [reporting, setReporting] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const repliesRef = useRef(null);
   // The enquiry no longer exists (404): polling stops for good and the chat says so.
   const [gone, setGone] = useState(false);
   const lastId = useRef(0);
@@ -259,7 +260,7 @@ export default function Conversation({ id, enquiry, onChange }) {
           <p>{first} wants to {WANTS[chat.listing_type]} your {chat.listing_title}. Accepting lets you chat and share contact details.</p>
           <Button icon="check" fullWidth disabled={busy} onClick={accept}>Accept enquiry</Button>
           <span className="ib-sub">Or decline with a reply</span>
-          <div className="ib-replies">
+          <div className="ib-replies" ref={repliesRef}>
             {DECLINE_REPLIES.map((reply) => <button key={reply} type="button" disabled={busy} onClick={() => decline(reply)}>{reply}</button>)}
             <button type="button" disabled={busy} onClick={() => decline()}>Decline without a note</button>
           </div>
@@ -368,6 +369,12 @@ export default function Conversation({ id, enquiry, onChange }) {
             />
             <button type="submit" disabled={sending || !cleanText(draft)} aria-label="Send message"><Icon name="send" /><span>Send</span></button>
           </form>
+        ) : chat.status === 'PENDING' && chat.i_am_owner && !chat.blocked_by_me ? (
+          // The owner decides here, in the chat. Decline opens the reply choices: the sheet on phones, the panel beside the chat on laptops.
+          <div className="ib-decide">
+            <Button icon="check" disabled={busy} onClick={accept}>Accept enquiry</Button>
+            <Button variant="secondary" disabled={busy} onClick={() => { setSheet(true); setTimeout(() => repliesRef.current?.querySelector('button')?.focus()); }}>Decline</Button>
+          </div>
         ) : (
           <p className="ib-closed">{closedReason(chat)}</p>
         )}

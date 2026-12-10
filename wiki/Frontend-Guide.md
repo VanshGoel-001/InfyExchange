@@ -31,7 +31,7 @@ There is no TypeScript, state-management library, CSS framework, linter or test 
 | `/listings/:id` | `DetailPage` (`MarketplacePages.jsx`) | public; login and a confirmed email to enquire |
 | `/needs`, `/needs/new` | `NeedsPage`, `PostingPage need` | public list; login to post or offer |
 | `/night` | `night/NightPage` | public: snacks only, food courts, a device-held order |
-| `/inbox`, `/inbox/:key` | `inbox/InboxPage` | login: enquiries and offers, chat, the deal panel (`:key` is an enquiry id or `offer-<id>`) |
+| `/inbox`, `/inbox/:key` | `inbox/InboxPage` | login: enquiries and offers, chat, the deal panel (`:key` is an enquiry id or `offer-<id>`). While an enquiry waits, its owner gets Accept and Decline in place of the message box; Decline opens the reply choices in the deal panel (a sheet on phones) |
 | `/me`, `/me/settings/:section` | `me/SettingsPage` | login: profile, account, notifications, your data |
 | `/me/listings`, `/me/requests` | `me/MyPostsPage` | login |
 | `/admin`, `/admin/:tab` | `AdminPage` | admin: overview, members, listings, requests, categories, removed, pickup areas, food courts, reports, failed emails, log |
