@@ -1,12 +1,13 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.utils.enums import (
     ItemCondition,
     ListingStatus,
     ListingType,
 )
+from app.utils.money import whole_rupees
 
 
 class ListingResponse(BaseModel):
@@ -63,3 +64,5 @@ class ListingUpdate(BaseModel):
 
     # Whole rupees; the upper bound mirrors the SPA (src/utils/validate.js) and the 32-bit column.
     price: int = Field(ge=1, le=10_000_000)
+
+    _whole = field_validator("price", mode="before")(whole_rupees)

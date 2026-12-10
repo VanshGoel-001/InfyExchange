@@ -116,6 +116,16 @@ class TestRuntimeValidation:
         assert "SECRET_KEY" in problems and "EMAIL_API_KEY" in problems
         assert "top-secret-value" not in problems
 
+    def test_admin_email_is_needed_only_for_admin_alerts(self):
+        """TC-SVC-CFG-044 | AC-20.1 | T01 | boundary | brevo starts without ADMIN_EMAIL while ADMIN_ENQUIRY_ALERTS is off (the default), not when it is on"""
+        from app.config import validate_runtime_settings
+
+        brevo = dict(cors_origins="https://x.example", email_provider="brevo", email_api_key="k", sender_email="s@x.example", admin_email="")
+        assert _settings(**brevo).admin_enquiry_alerts is False
+        assert validate_runtime_settings(_settings(**brevo)) == []
+        problems = " | ".join(validate_runtime_settings(_settings(**brevo, admin_enquiry_alerts=True)))
+        assert "ADMIN_EMAIL" in problems and "ADMIN_ENQUIRY_ALERTS" in problems
+
     def test_production_refuses_to_start_without_cors(self, monkeypatch):
         """TC-SVC-CFG-043 | AC-20.1 | T01 | negative | the app's startup raises in production when a required setting is missing"""
         import asyncio

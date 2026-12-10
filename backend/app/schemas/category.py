@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.utils.ids import BodyId
+
 AppliesTo = Literal["BOTH", "LISTING", "NEED"]
 
 # The line icons the site can draw (src/utils/categoryIcons.js). Anything else is refused.
@@ -64,7 +66,7 @@ class CategoryUpdate(BaseModel):
 class CategoryMerge(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    into_id: int
+    into_id: BodyId
 
 
 class CategoryChange(BaseModel):

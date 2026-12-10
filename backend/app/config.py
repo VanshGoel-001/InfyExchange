@@ -58,8 +58,10 @@ class Settings(BaseSettings):
     email_api_key: str = ""
     # Must be a sender verified in Brevo.
     sender_email: str = ""
-    # Receives an alert for every enquiry.
+    # Receives an alert for every enquiry, but only while ADMIN_ENQUIRY_ALERTS is on.
     admin_email: str = ""
+    # Off by default: the item's owner is always emailed about an enquiry; the admin copy is opt-in.
+    admin_enquiry_alerts: bool = False
     # The site's address (https://...), used for links in emails. Empty: emails carry no links.
     frontend_base_url: str = ""
 
@@ -142,9 +144,11 @@ def validate_runtime_settings(current: Settings) -> list[str]:
         if not getattr(current, name).strip():
             problems.append(f"{name.upper()} is empty")
     if current.email_provider == "brevo":
-        for name in ("email_api_key", "sender_email", "admin_email"):
+        for name in ("email_api_key", "sender_email"):
             if not getattr(current, name).strip():
                 problems.append(f"{name.upper()} is empty but EMAIL_PROVIDER is brevo")
+        if current.admin_enquiry_alerts and not current.admin_email.strip():
+            problems.append("ADMIN_EMAIL is empty but ADMIN_ENQUIRY_ALERTS is on and EMAIL_PROVIDER is brevo")
 
     return problems
 

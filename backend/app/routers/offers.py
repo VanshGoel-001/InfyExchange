@@ -17,6 +17,7 @@ from app.services import email_service
 from app.services.notify import is_blocked_between, notify, short
 from app.services.rate_limit import action_limiter, client_key, create_limiter, user_key
 from app.utils.enums import InterestStatus, ListingStatus, NeedStatus
+from app.utils.ids import PathId
 
 router = APIRouter(
     prefix="/api",
@@ -63,7 +64,7 @@ def _load(db: Session, offer_id: int) -> NeedOffer:
 
 @router.post("/needs/{need_id}/offers", response_model=OfferResponse, status_code=201)
 def make_offer(
-    need_id: int,
+    need_id: PathId,
     data: OfferCreate,
     request: Request,
     background_tasks: BackgroundTasks,
@@ -160,7 +161,7 @@ def _own_pending(db: Session, offer_id: int, user: User) -> NeedOffer:
 
 @router.patch("/offers/{offer_id}/accept", response_model=OfferResponse)
 def accept_offer(
-    offer_id: int,
+    offer_id: PathId,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -234,7 +235,7 @@ def accept_offer(
 
 @router.patch("/offers/{offer_id}/decline", response_model=OfferResponse)
 def decline_offer(
-    offer_id: int,
+    offer_id: PathId,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

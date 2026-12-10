@@ -6,6 +6,8 @@ from app.utils.enums import (
     NeedStatus,
     NeedType,
 )
+from app.utils.money import whole_rupees
+from app.utils.text import clean_text
 
 
 class NeedCreate(BaseModel):
@@ -30,6 +32,7 @@ class NeedCreate(BaseModel):
         # Mirrors the SPA and keeps the value inside PostgreSQL's 32-bit integer.
         le=10_000_000,
     )
+    _whole = field_validator("budget", mode="before")(whole_rupees)
 
     location: str = Field(
         min_length=2,
@@ -51,7 +54,7 @@ class NeedCreate(BaseModel):
     @field_validator("title", "duration", "location", "description", mode="before")
     @classmethod
     def strip_text(cls, value):
-        return value.strip() if isinstance(value, str) else value
+        return clean_text(value) if isinstance(value, str) else value
 
 
 class NeedResponse(BaseModel):

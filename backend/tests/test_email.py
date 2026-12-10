@@ -287,6 +287,21 @@ class TestEnquiryAlert:
         assert set(rows) == {"admin@infyexchange.test", owner.email}
         assert rows["admin@infyexchange.test"].reply_to_email == buyer.email
 
+    def test_the_alert_is_off_unless_switched_on(self, client, db_session, brevo, monkeypatch):
+        """TC-EML-ENQ-010 | AC-09.1 | T10 | negative | with ADMIN_ENQUIRY_ALERTS off (the default) no alert is sent; the owner is still emailed"""
+        monkeypatch.setattr(settings, "admin_enquiry_alerts", False)
+        owner, _, response = self._enquire(client, db_session)
+        assert response.status_code == 201
+        assert _alerts(brevo) == []
+        assert [r["json"]["to"] for r in brevo.requests] == [[{"email": owner.email, "name": owner.name}]]
+
+    def test_the_alert_is_sent_when_switched_on(self, client, db_session, brevo, monkeypatch):
+        """TC-EML-ENQ-011 | AC-09.1 | T10 | positive | with ADMIN_ENQUIRY_ALERTS on and ADMIN_EMAIL set, one alert goes to the admin"""
+        monkeypatch.setattr(settings, "admin_enquiry_alerts", True)
+        _, _, response = self._enquire(client, db_session)
+        assert response.status_code == 201
+        assert len(_alerts(brevo)) == 1
+
 
 class TestAdminFailedEmails:
     def test_admin_lists_failed_emails_newest_first(self, client, db_session):

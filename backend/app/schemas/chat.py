@@ -3,10 +3,11 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.utils.enums import InterestStatus, ListingStatus, ListingType
+from app.utils.text import clean_text, visible_length
 
 
 def _not_blank(value: str) -> str:
-    value = value.strip()
+    value = clean_text(value)
     if not value:
         raise ValueError("Message cannot be empty")
     return value
@@ -33,8 +34,8 @@ class ReportCreate(BaseModel):
     @field_validator("reason")
     @classmethod
     def reason_has_substance(cls, value: str) -> str:
-        value = value.strip()
-        if len(value) < 5:
+        value = clean_text(value)
+        if visible_length(value) < 5:
             raise ValueError("Please say a little more about what went wrong")
         return value
 

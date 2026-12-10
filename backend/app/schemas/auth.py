@@ -3,6 +3,7 @@ import re
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+from app.schemas.user import _not_in_future
 from app.utils.enums import UserRole
 from app.utils.names import is_valid_name
 from app.utils.phone import validate_indian_mobile
@@ -40,6 +41,9 @@ class RegisterRequest(BaseModel):
     role: UserRole
 
     joining_date: date
+
+    # Same rule as completing or editing the profile (and the form): no joining date in the future.
+    _check_date = field_validator("joining_date")(_not_in_future)
 
     @field_validator("phone")
     @classmethod

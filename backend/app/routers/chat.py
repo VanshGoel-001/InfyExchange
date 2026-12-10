@@ -32,6 +32,7 @@ from app.services.rate_limit import (
     user_key,
 )
 from app.utils.enums import InterestStatus
+from app.utils.ids import INT32_MAX, PathId
 
 security_logger = logging.getLogger("security")
 
@@ -106,8 +107,8 @@ def _blocked_by_me(db: Session, me: int, other: int) -> bool:
     response_model=ChatState,
 )
 def get_chat(
-    interest_id: int,
-    after_id: int = Query(0, ge=0),
+    interest_id: PathId,
+    after_id: int = Query(0, ge=0, le=INT32_MAX),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -195,7 +196,7 @@ def get_chat(
     status_code=201,
 )
 def send_message(
-    interest_id: int,
+    interest_id: PathId,
     data: MessageCreate,
     request: Request,
     background_tasks: BackgroundTasks,
@@ -296,7 +297,7 @@ def send_message(
     status_code=201,
 )
 def report_user(
-    interest_id: int,
+    interest_id: PathId,
     data: ReportCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -333,7 +334,7 @@ def report_user(
 
 @router.post("/{interest_id}/block")
 def block_user(
-    interest_id: int,
+    interest_id: PathId,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -361,7 +362,7 @@ def block_user(
 
 @router.delete("/{interest_id}/block")
 def unblock_user(
-    interest_id: int,
+    interest_id: PathId,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
