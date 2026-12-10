@@ -129,7 +129,7 @@ Every fix or feature, however small, goes through an issue and a pull request:
 
 1. **Issue first.** Open a GitHub issue: what is wrong or wanted, where, and how it will be checked.
 2. **Branch** from `deploy/neon-cloudrun-cloudflare-pages` and commit there (failing test first, as above).
-3. **Pull request** into `deploy/neon-cloudrun-cloudflare-pages`; its description says `Closes #<issue>`.
+3. **Pull request, early.** As soon as the branch has its first commit, push it and open a **draft** pull request into `deploy/neon-cloudrun-cloudflare-pages` whose description says `Closes #<issue>` (GitHub needs at least one commit to open one). Keep committing to it; mark it ready when the work is done and verified.
 4. **Review it yourself.** Read the whole diff: every hunk traces to the issue. Wait for every check, including ones the ruleset does not require (CodeQL, Dependency review), and fix or explain any red one.
 5. **Merge it yourself** with a rebase merge (no merge commit), pinned to the reviewed head: `gh pr merge <n> --rebase --match-head-commit <full sha>`. Then prove the deploy branch's tree equals the PR head's tree, check the live site or API, and delete the branch. The issue closes with the merge.
 
