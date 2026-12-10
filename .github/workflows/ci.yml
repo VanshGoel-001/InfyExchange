@@ -31,6 +31,9 @@ jobs:
         run: npm audit --audit-level=high
       - name: Build
         run: npm run build
+      # Form rules in src/utils/validate.js on edge inputs; the server side is backend/tests/test_api_input_edges.py.
+      - name: Client form rules
+        run: node scripts/checks/validate.check.mjs
 
   backend:
     name: Backend (tests + bandit + pip-audit)
@@ -53,6 +56,19 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Tests
         run: python -m pytest -q
+      # Fails when src/services/api.js calls a method + path this commit's backend does not serve.
+      # The app is imported, not started: these settings only let config.py load.
+      - name: Frontend calls only routes the backend serves
+        env:
+          DATABASE_URL: sqlite:///./openapi_diff.db
+          DATABASE_URL_UNPOOLED: ""
+          SECRET_KEY: ci-route-check-not-a-secret
+          CLOUDINARY_CLOUD_NAME: ci
+          CLOUDINARY_API_KEY: ci
+          CLOUDINARY_API_SECRET: ci
+          ENVIRONMENT: test
+          EMAIL_PROVIDER: console
+        run: python ../scripts/security/openapi_diff.py --strict
       - name: Static security analysis (bandit)
         run: python -m bandit -r app -q
       # Gate on known vulnerabilities in the production dependency set.

@@ -1,0 +1,40 @@
+name: Live API contract
+
+# The site (Cloudflare Pages) and the API (Cloud Run) deploy separately, and production serves no
+# /openapi.json, so a release can be live on one and not the other. On 2026-12-09 the API answered
+# with the routes of commit d620bfb while the site called 32 newer ones. This job probes the
+# deployed API for every call in src/services/api.js and fails when one is missing.
+# Each probe carries no token and, for writes, an empty body: authentication or validation refuses
+# it before any handler runs (see scripts/security/openapi_diff.py).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+  push:
+    branches: [deploy/neon-cloudrun-cloudflare-pages]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-api-contract
+  cancel-in-progress: true
+
+jobs:
+  live-api-contract:
+    name: Deployed API serves every frontend call
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      # Cloud Build deploys the API on its own after a push and can take several minutes;
+      # probing at once would only report the previous revision.
+      - name: Wait for the new Cloud Run revision
+        if: github.event_name == 'push'
+        run: sleep 600
+      - name: Probe the deployed API
+        env:
+          API_ORIGIN: ${{ vars.API_ORIGIN }}
+        run: python scripts/security/openapi_diff.py --live "${API_ORIGIN:-https://infyexchange-api-300217493029.asia-southeast1.run.app}"
