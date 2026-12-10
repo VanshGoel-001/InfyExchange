@@ -15,6 +15,7 @@ from fastapi import (
     Response,
     UploadFile,
 )
+from pydantic import BeforeValidator
 from sqlalchemy import and_, func, literal_column, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import (
@@ -48,7 +49,7 @@ from app.services.notify import notify, short
 from app.services.phone import require_phone
 from app.utils.search import SORTS, apply_listing_search, contains, search_mode
 from app.services.removals import record_listing_removal
-from app.utils.money import format_rupees
+from app.utils.money import format_rupees, whole_rupees
 from app.services.rate_limit import (
     action_limiter,
     client_key,
@@ -63,6 +64,8 @@ from app.utils.enums import (
     ListingType,
     RemovalReason,
 )
+from app.utils.ids import INT32_MAX, PathId
+from app.utils.text import clean_text
 
 logger = logging.getLogger(__name__)
 
@@ -145,10 +148,10 @@ async def create_listing(
     category: str = Form(..., max_length=40),
     listing_type: ListingType = Form(...),
     # Upper bound mirrors the SPA and keeps the value inside PostgreSQL's 32-bit integer.
-    price: int = Form(0, ge=0, le=10_000_000),
+    price: Annotated[int, BeforeValidator(whole_rupees), Form(ge=0, le=10_000_000)] = 0,
     price_unit: str | None = Form(None, max_length=30),
     condition: ItemCondition = Form(...),
-    pickup_area_id: int = Form(...),
+    pickup_area_id: int = Form(..., ge=1, le=INT32_MAX),
     block_no: int | None = Form(None, ge=1, le=100),
     description: str = Form(..., min_length=2, max_length=2000),
     brand: str | None = Form(None, max_length=60),
@@ -177,10 +180,10 @@ async def create_listing(
         "Too many listings created. Please try again later.",
     )
 
-    # The length limits above count spaces, so "   " would pass and be saved as nothing.
+    # The length limits above count spaces, so "   " would pass and be saved as nothing; zero-width characters too.
     title, description = (
-        title.strip(),
-        description.strip(),
+        clean_text(title),
+        clean_text(description),
     )
 
     for field, value in (
@@ -439,11 +442,11 @@ def get_listings(
     sort: str | None = Query(None),
     listing_type: ListingType | None = Query(None),
     location: str | None = Query(None),
-    pickup_area_id: int | None = Query(None),
+    pickup_area_id: int | None = Query(None, ge=1, le=INT32_MAX),
     block_no: int | None = Query(None, ge=1, le=100),
     condition: ItemCondition | None = Query(None),
-    min_price: int | None = Query(None, ge=0),
-    max_price: int | None = Query(None, ge=0),
+    min_price: int | None = Query(None, ge=0, le=INT32_MAX),
+    max_price: int | None = Query(None, ge=0, le=INT32_MAX),
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -510,11 +513,11 @@ def get_listing_facets(
     category: str | None = Query(None, max_length=40),
     listing_type: ListingType | None = Query(None),
     location: str | None = Query(None),
-    pickup_area_id: int | None = Query(None),
+    pickup_area_id: int | None = Query(None, ge=1, le=INT32_MAX),
     block_no: int | None = Query(None, ge=1, le=100),
     condition: ItemCondition | None = Query(None),
-    min_price: int | None = Query(None, ge=0),
-    max_price: int | None = Query(None, ge=0),
+    min_price: int | None = Query(None, ge=0, le=INT32_MAX),
+    max_price: int | None = Query(None, ge=0, le=INT32_MAX),
     db: Session = Depends(get_db),
 ):
     """How many listings each filter value would give, with every *other* active filter kept.
@@ -619,7 +622,7 @@ def get_my_listings(
     response_model=ListingDetailResponse,
 )
 def get_listing_detail(
-    listing_id: int,
+    listing_id: PathId,
     db: Session = Depends(get_db),
 ):
 
@@ -646,7 +649,7 @@ def get_listing_detail(
     response_model=ListingResponse,
 )
 def update_listing(
-    listing_id: int,
+    listing_id: PathId,
     data: ListingUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -726,7 +729,7 @@ def update_listing(
     response_model=ListingResponse,
 )
 def mark_returned(
-    listing_id: int,
+    listing_id: PathId,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -794,7 +797,7 @@ def mark_returned(
     "/{listing_id}",
 )
 def delete_listing(
-    listing_id: int,
+    listing_id: PathId,
     data: OwnerRemoval | None = Body(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -868,7 +871,7 @@ def delete_listing(
 
 @router.post("/{listing_id}/report", status_code=201)
 def report_listing(
-    listing_id: int,
+    listing_id: PathId,
     data: ListingReportCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

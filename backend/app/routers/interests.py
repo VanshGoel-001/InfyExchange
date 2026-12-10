@@ -15,6 +15,7 @@ from sqlalchemy.orm import (
     joinedload,
 )
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user, require_verified_email
 from app.models.interest import Interest
@@ -43,6 +44,7 @@ from app.services.rate_limit import (
     user_key,
 )
 from app.utils.enums import InterestStatus, ListingStatus, ListingType
+from app.utils.ids import PathId
 
 
 router = APIRouter(
@@ -156,7 +158,7 @@ def _load_interest(db: Session, interest_id: int) -> Interest:
 
 def _load_owned_interest(
     db: Session,
-    interest_id: int,
+    interest_id: PathId,
     current_user: User,
     forbidden_detail: str,
 ) -> Interest:
@@ -177,7 +179,7 @@ def _load_owned_interest(
     status_code=201,
 )
 def create_interest(
-    listing_id: int,
+    listing_id: PathId,
     data: InterestCreate,
     request: Request,
     background_tasks: BackgroundTasks,
@@ -306,14 +308,16 @@ def create_interest(
         listing_title=listing.title,
     )
 
-    background_tasks.add_task(
-        email_service.send_enquiry_alert,
-        listing_title=listing.title,
-        owner_name=owner.name,
-        sender_name=current_user.name,
-        sender_email=current_user.email,
-        message=interest.message,
-    )
+    # Opt-in (ADMIN_ENQUIRY_ALERTS); the owner's email above is what the enquiry is for.
+    if settings.admin_enquiry_alerts:
+        background_tasks.add_task(
+            email_service.send_enquiry_alert,
+            listing_title=listing.title,
+            owner_name=owner.name,
+            sender_name=current_user.name,
+            sender_email=current_user.email,
+            message=interest.message,
+        )
 
     return interest
 
@@ -416,7 +420,7 @@ def get_sent_interests(
     response_model=InterestResponse,
 )
 def accept_interest(
-    interest_id: int,
+    interest_id: PathId,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -440,6 +444,11 @@ def accept_interest(
             status_code=400,
             detail="This item is no longer available",
         )
+
+    # Either of them may have blocked the other since the enquiry was sent; accepting would open the chat and
+    # contact details. Same vague wording as offers: it must not say who blocked whom.
+    if is_blocked_between(db, current_user.id, interest.interested_user_id):
+        raise HTTPException(status_code=403, detail="You can no longer accept this enquiry")
 
     # Accepting opens the chat. The listing stays Available and other
     # enquiries stay as they are: the owner may talk to several people.
@@ -481,7 +490,7 @@ def accept_interest(
     response_model=InterestResponse,
 )
 def reject_interest(
-    interest_id: int,
+    interest_id: PathId,
     background_tasks: BackgroundTasks,
     data: InterestDecline | None = None,
     current_user: User = Depends(get_current_user),
@@ -544,7 +553,7 @@ def reject_interest(
     response_model=InterestResponse,
 )
 def close_deal(
-    interest_id: int,
+    interest_id: PathId,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -646,7 +655,7 @@ def close_deal(
     response_model=InterestResponse,
 )
 def still_available(
-    interest_id: int,
+    interest_id: PathId,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -684,7 +693,7 @@ def still_available(
     response_model=InterestResponse,
 )
 def answer_received(
-    interest_id: int,
+    interest_id: PathId,
     data: ReceivedAnswer,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -741,7 +750,7 @@ def answer_received(
     response_model=ContactResponse,
 )
 def get_connection_contact(
-    interest_id: int,
+    interest_id: PathId,
     request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

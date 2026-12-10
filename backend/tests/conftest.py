@@ -258,6 +258,8 @@ def brevo(monkeypatch):
     monkeypatch.setattr(settings, "email_api_key", "test-api-key")
     monkeypatch.setattr(settings, "sender_email", "noreply@infyexchange.test")
     monkeypatch.setattr(settings, "admin_email", "admin@infyexchange.test")
+    # The email tests model a deployment with the (opt-in) admin enquiry alert switched on.
+    monkeypatch.setattr(settings, "admin_enquiry_alerts", True)
 
     yield server
 

@@ -1,3 +1,22 @@
+import re
+
+from app.utils.text import _SPACES
+
+# ASCII digits only. int() and pydantic also read "500.00", 500.0 and Devanagari digits as 500, which the form refuses.
+_WHOLE_RUPEES = re.compile(r"[0-9]+")
+# The form trims with String.trim(), which removes exactly JavaScript's \s set; strip the same here.
+_TRIM = "".join(_SPACES)
+
+
+def whole_rupees(value):
+    """A price or budget as sent: a JSON integer or a string of ASCII digits ("500"). Anything else is refused."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if isinstance(value, str) and _WHOLE_RUPEES.fullmatch(value.strip(_TRIM)):
+        return int(value.strip(_TRIM))
+    raise ValueError("Enter a whole number of rupees using the digits 0-9, like 500")
+
+
 def format_rupees(amount: int | float) -> str:
     """Whole rupees as ₹ with Indian digit grouping, e.g. 1234567 -> ₹12,34,567.
 

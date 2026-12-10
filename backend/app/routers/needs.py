@@ -25,6 +25,7 @@ from app.utils.enums import (
     NeedType,
     RemovalReason,
 )
+from app.utils.ids import PathId
 
 
 router = APIRouter(
@@ -243,7 +244,7 @@ def get_my_needs(
     response_model=NeedResponse,
 )
 def get_need(
-    need_id: int,
+    need_id: PathId,
     db: Session = Depends(get_db),
 ):
 
@@ -275,7 +276,7 @@ def get_need(
     "/{need_id}",
 )
 def delete_need(
-    need_id: int,
+    need_id: PathId,
     data: OwnerRemoval | None = Body(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

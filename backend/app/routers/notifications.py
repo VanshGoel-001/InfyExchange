@@ -14,6 +14,7 @@ from app.schemas.notification import NotificationList
 from app.services.notify import short
 from app.services.rate_limit import action_limiter, poll_limiter, user_key
 from app.utils.names import clean_name
+from app.utils.ids import PathId
 
 
 router = APIRouter(
@@ -174,7 +175,7 @@ def _own_notification(db: Session, notification_id: int, user: User) -> Notifica
 
 @router.post("/{notification_id}/read")
 def mark_read(
-    notification_id: int,
+    notification_id: PathId,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -213,7 +214,7 @@ def clear_all(
 
 @router.delete("/{notification_id}")
 def delete_one(
-    notification_id: int,
+    notification_id: PathId,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

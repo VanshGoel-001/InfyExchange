@@ -2,11 +2,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.utils.ids import BodyId
+from app.utils.text import visible_length
+
 
 class OfferCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    listing_id: int
+    listing_id: BodyId
     message: str | None = Field(default=None, max_length=300)
 
     @field_validator("message", mode="before")
@@ -44,7 +47,7 @@ class ListingReportCreate(BaseModel):
     @classmethod
     def has_substance(cls, value: str) -> str:
         value = " ".join(value.split())
-        if len(value) < 5:
+        if visible_length(value) < 5:
             raise ValueError("Please say a little more about what is wrong")
         return value
 

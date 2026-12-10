@@ -38,6 +38,7 @@ from app.services.notify import notify, short
 from app.services.rate_limit import admin_limiter, rate_limit_dependency
 from app.services.removals import open_enquirer_ids, record_listing_removal, record_need_removal
 from app.utils.enums import InterestStatus, ListingStatus, NeedStatus, RemovalReason
+from app.utils.ids import PathId
 from app.utils.search import contains
 
 logger = logging.getLogger(__name__)
@@ -197,7 +198,7 @@ def get_all_users(
 
 @router.patch("/users/{user_id}")
 def update_user_status(
-    user_id: int,
+    user_id: PathId,
     payload: UpdateUserStatusRequest,
     request: Request,
     current_admin: User = Depends(get_current_admin),
@@ -299,7 +300,7 @@ def get_all_listings(
 
 @router.patch("/listings/{listing_id}/status")
 def change_listing_status(
-    listing_id: int,
+    listing_id: PathId,
     status: ListingStatus,
     request: Request,
     current_admin: User = Depends(get_current_admin),
@@ -329,7 +330,7 @@ def change_listing_status(
 
 @router.delete("/listings/{listing_id}")
 def admin_delete_listing(
-    listing_id: int,
+    listing_id: PathId,
     data: AdminRemoval,
     request: Request,
     current_admin: User = Depends(get_current_admin),
@@ -432,7 +433,7 @@ def get_all_needs(
 
 @router.delete("/needs/{need_id}")
 def admin_delete_need(
-    need_id: int,
+    need_id: PathId,
     data: AdminRemoval,
     request: Request,
     current_admin: User = Depends(get_current_admin),
@@ -643,7 +644,7 @@ def get_failed_emails(
 
 @router.post("/failed-emails/{email_id}/retry")
 async def retry_failed_email(
-    email_id: int,
+    email_id: PathId,
     request: Request,
     current_admin: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
@@ -715,7 +716,7 @@ async def retry_failed_email(
 
 @router.delete("/failed-emails/{email_id}")
 def discard_failed_email(
-    email_id: int,
+    email_id: PathId,
     request: Request,
     current_admin: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
@@ -803,7 +804,7 @@ def admin_create_pickup_area(
 
 @router.patch("/pickup-areas/{area_id}", response_model=PickupAreaAdminResponse)
 def admin_update_pickup_area(
-    area_id: int,
+    area_id: PathId,
     data: PickupAreaUpdate,
     request: Request,
     current_admin: User = Depends(get_current_admin),
@@ -903,7 +904,7 @@ def admin_create_food_court(
 
 @router.patch("/food-courts/{court_id}", response_model=FoodCourtAdminResponse)
 def admin_update_food_court(
-    court_id: int,
+    court_id: PathId,
     data: FoodCourtUpdate,
     request: Request,
     current_admin: User = Depends(get_current_admin),
@@ -1044,7 +1045,7 @@ def admin_create_category(
 
 @router.patch("/categories/{category_id}")
 def admin_update_category(
-    category_id: int,
+    category_id: PathId,
     data: CategoryUpdate,
     request: Request,
     current_admin: User = Depends(get_current_admin),
@@ -1113,7 +1114,7 @@ def admin_update_category(
 
 @router.post("/categories/{category_id}/merge")
 def admin_merge_category(
-    category_id: int,
+    category_id: PathId,
     data: CategoryMerge,
     request: Request,
     current_admin: User = Depends(get_current_admin),
@@ -1176,7 +1177,7 @@ def _change_item_category(db: Session, item, kind: str, value: str, request: Req
 
 @router.patch("/listings/{listing_id}/category")
 def admin_change_listing_category(
-    listing_id: int,
+    listing_id: PathId,
     data: CategoryChange,
     request: Request,
     current_admin: User = Depends(get_current_admin),
@@ -1191,7 +1192,7 @@ def admin_change_listing_category(
 
 @router.patch("/needs/{need_id}/category")
 def admin_change_need_category(
-    need_id: int,
+    need_id: PathId,
     data: CategoryChange,
     request: Request,
     current_admin: User = Depends(get_current_admin),
@@ -1247,7 +1248,7 @@ def get_listing_reports(
 
 @router.patch("/listing-reports/{report_id}")
 def decide_listing_report(
-    report_id: int,
+    report_id: PathId,
     data: ListingReportDecision,
     request: Request,
     current_admin: User = Depends(get_current_admin),

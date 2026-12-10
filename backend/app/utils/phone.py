@@ -3,7 +3,8 @@
 import re
 
 # Spaces and hyphens are what people type between digit groups; a leading +91 is the country code.
-_SEPARATORS = re.compile(r"[\s-]")
+# Only the ASCII space and hyphen: tabs, no-break spaces and other look-alikes are refused, as in validate.js.
+_SEPARATORS = re.compile(r"[ -]")
 # re.ASCII: without it \d also matches digits from other scripts (e.g. Devanagari), which we must not store.
 _INDIAN_MOBILE = re.compile(r"^[6-9]\d{9}$", re.ASCII)
 
