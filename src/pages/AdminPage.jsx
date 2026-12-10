@@ -546,7 +546,7 @@ export default function AdminPage() {
           <FilterChips options={FILTERS.listings} value={filters.listings} onChange={(value) => changeFilter('listings', value)} />
           {waiting('listings')}
           {rows.listings && (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Listings table">
               <div className="table-head" style={{ '--cols': '2fr 1.2fr .8fr 1.2fr .7fr .8fr' }}>
                 <span>Listing and owner</span><span>Category</span><span>Price</span><span>Availability</span><span>Photos</span><span>Actions</span>
               </div>
@@ -590,7 +590,7 @@ export default function AdminPage() {
           <FilterChips options={FILTERS.needs} value={filters.needs} onChange={(value) => changeFilter('needs', value)} />
           {waiting('needs')}
           {rows.needs && (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Requests table">
               <div className="table-head" style={{ '--cols': '2fr 1.4fr .8fr 1fr .8fr' }}>
                 <span>Request and member</span><span>Category</span><span>Budget</span><span>Status</span><span>Actions</span>
               </div>
@@ -644,7 +644,7 @@ export default function AdminPage() {
           <FilterChips options={FILTERS.removals} value={filters.removals} onChange={(value) => changeFilter('removals', value)} />
           {waiting('removals')}
           {rows.removals && (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Removed items table">
               <div className="table-head" style={{ '--cols': '1.1fr 2fr 1.2fr 1.3fr 1.6fr' }}>
                 <span>When</span><span>What</span><span>Owner</span><span>Removed by</span><span>Why</span>
               </div>
@@ -694,7 +694,7 @@ export default function AdminPage() {
           </form>
           {waiting('areas')}
           {rows.areas && (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Pickup areas table">
               <div className="table-head" style={{ '--cols': '1.6fr 1fr 1fr 2fr' }}>
                 <span>Name</span><span>Block numbers</span><span>Shown to members</span><span />
               </div>
@@ -741,7 +741,7 @@ export default function AdminPage() {
           <h2>Reports <small>({rows.reports?.total ?? '…'})</small></h2>
           {waiting('reports')}
           {rows.reports && (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Reports table">
               <div className="table-head" style={{ '--cols': '1fr 1fr 1.6fr 2fr' }}>
                 <span>When</span><span>Reported by</span><span>About</span><span>What they said</span>
               </div>
@@ -769,7 +769,7 @@ export default function AdminPage() {
           <p className="form-lead">Emails the provider would not accept. Retry sends the same message again; Discard drops it. Unresolved ones are removed after 30 days.</p>
           {waiting('emails')}
           {rows.emails && (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Failed emails table">
               <div className="table-head" style={{ '--cols': '1fr 1.8fr 1.8fr .5fr 1.3fr' }}>
                 <span>When</span><span>To and subject</span><span>Why it failed</span><span>Tries</span><span />
               </div>
@@ -797,7 +797,7 @@ export default function AdminPage() {
           <h2>Admin log <small>({rows.audit?.total ?? '…'} entries)</small></h2>
           {waiting('audit')}
           {rows.audit && (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Admin log table">
               <div className="table-head" style={{ '--cols': '1.2fr 1.2fr 1.3fr 2.2fr' }}>
                 <span>When</span><span>Who</span><span>What they did</span><span>Details</span>
               </div>

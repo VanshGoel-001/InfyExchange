@@ -43,7 +43,7 @@ export default function AdminListingReports() {
       {error && <p role="alert" className="error">{error}</p>}
       {load.status === 'failed' && !load.data && <InlineError error={load.error} context="generic" onRetry={load.reload} />}
       {load.data && (
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Reported listings table">
           <div className="table-head" style={{ '--cols': '1fr 1.6fr 1fr 2fr 1.2fr' }}>
             <span>When</span><span>Listing</span><span>Reported by</span><span>What they said</span><span>Status</span>
           </div>

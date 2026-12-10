@@ -203,7 +203,8 @@ export function DigestCard() {
       <h2>Daily email</h2>
       <p className="form-lead">You are always emailed about enquiries on your own listings. This one is extra.</p>
       <label className="check-row">
-        <input type="checkbox" checked={user.digest_opt_in} onChange={toggleDigest} disabled={busy} />
+        {/* Boolean(): an API without the field must not leave the box uncontrolled, ticked by the click though nothing was saved. */}
+        <input type="checkbox" checked={Boolean(user.digest_opt_in)} onChange={toggleDigest} disabled={busy} />
         <span>
           Email me new listings, at most once a day
           <small>Only sent on days with something new. You can stop it here or from the email.</small>

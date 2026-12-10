@@ -8,6 +8,7 @@ import { useLoad } from '../../hooks/useLoad';
 import { api } from '../../services/api';
 import { formatPrice, parseTime } from '../../utils/labels';
 import { refreshUnread } from '../../utils/unread';
+import { isRecordId } from '../../utils/validate';
 import Conversation from './Conversation';
 import OfferView from './OfferView';
 
@@ -181,6 +182,8 @@ export default function InboxPage() {
         ) : key.startsWith('offer-') ? (
           selected ? <OfferView key={key} row={selected} onDone={async (interestId) => { await reload(); if (interestId) navigate(`/inbox/${interestId}`, { replace: true }); }} />
             : <section className="ib-none"><p>{offersIn.status === 'loading' ? 'Loading…' : 'This offer is no longer here.'} <Link to="/inbox">Back to Inbox</Link></p></section>
+        ) : !isRecordId(key) ? (
+          <section className="ib-none"><p>This conversation could not be found. <Link to="/inbox">Back to Inbox</Link></p></section>
         ) : (
           <Conversation key={key} id={key} enquiry={selected?.item} onChange={reload} />
         )}

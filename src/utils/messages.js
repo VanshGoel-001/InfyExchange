@@ -18,6 +18,8 @@ const COPY = {
 export const SESSION_MESSAGE = 'Please log in again.';
 export const OFFLINE_MESSAGE = "You're offline.";
 export const NO_ACCESS_MESSAGE = 'No access.';
+// A chat whose enquiry no longer exists (the listing or an account was removed). Final: nothing to retry.
+export const CHAT_GONE_MESSAGE = 'This chat has ended. The listing or the other account was removed.';
 
 /**
  * Turn a failed result ({ kind, message, ref } from `safe()`) into what to show: { text, action, ref }.
@@ -31,7 +33,8 @@ export function failureCopy(error, context = 'generic') {
   if (kind === 'auth') return { text: SESSION_MESSAGE, action: null, ref };
   if (kind === 'forbidden') return { text: NO_ACCESS_MESSAGE, action: null, ref };
   if (kind === 'offline' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-    return { text: OFFLINE_MESSAGE, action: null, ref };
+    // A retry is the way back once the connection returns; without it the message stayed until the page changed.
+    return { text: OFFLINE_MESSAGE, action: 'Retry', ref };
   }
   if ((kind === 'invalid' || kind === 'conflict' || kind === 'limited') && error.message) {
     return { text: error.message, action: null, ref };

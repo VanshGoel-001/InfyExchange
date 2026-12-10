@@ -70,8 +70,9 @@ function buildSpaHeaders(apiBase, googleSignIn) {
     "form-action 'self'",
     "object-src 'none'",
     // Only while the API is https: this directive would rewrite an http://<ip> base
-    // and break the pre-TLS smoke deploy.
-    ...(apiOrigin?.startsWith('https://') ? ['upgrade-insecure-requests'] : []),
+    // and break the pre-TLS smoke deploy. Only when enforced, too: browsers ignore it in a
+    // report-only policy and log a console error on every page saying so.
+    ...(CSP_ENFORCE && apiOrigin?.startsWith('https://') ? ['upgrade-insecure-requests'] : []),
   ].join('; ');
 
   return [
