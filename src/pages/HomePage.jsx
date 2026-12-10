@@ -19,10 +19,11 @@ const POPULAR = [
   ['Books', 'book'],
 ];
 
+// Sell comes first and opens the posting form; the others open Browse filtered by type (Borrow lives in Browse's type filter).
 const TILES = [
+  { to: '/listings/new', tone: 'lend', icon: 'plus', title: 'Sell', text: 'Post something you no longer need, in three quick steps.' },
   { type: 'SELL', tone: 'sale', icon: 'tag', title: 'Buy', text: 'Pre-owned gear from trainees leaving campus.' },
   { type: 'RENT', tone: 'rent', icon: 'repeat', title: 'Rent', text: 'Pay by the day, week or month. Give it back after.' },
-  { type: 'LEND', tone: 'lend', icon: 'hand', title: 'Borrow', text: 'Free to borrow from a batchmate, returned when done.' },
   { type: 'GIVEAWAY', tone: 'free', icon: 'gift', title: 'Pick up free', text: 'Things trainees are giving away. First come.' },
 ];
 
@@ -101,7 +102,7 @@ export default function HomePage() {
         <h2 id="hm-types">What do you want to do?</h2>
         <div className="hm-tiles">
           {TILES.map((tile) => (
-            <Link key={tile.type} to={`/listings?listing_type=${tile.type}`} className="hm-tile">
+            <Link key={tile.title} to={tile.to ?? `/listings?listing_type=${tile.type}`} className="hm-tile">
               <span className={`hm-tile-icon is-${tile.tone}`}><Icon name={tile.icon} /></span>
               <b>{tile.title}</b>
               <span className="hm-tile-text">{tile.text}</span>

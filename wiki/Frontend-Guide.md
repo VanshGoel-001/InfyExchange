@@ -23,7 +23,7 @@ There is no TypeScript, state-management library, CSS framework, linter or test 
 
 | Path | Component (file) | Access |
 | --- | --- | --- |
-| `/` | `HomePage` | public: search, the four ways to get things, latest listings, open requests |
+| `/` | `HomePage` | public: search, the type tiles (Sell, which opens the posting form, then Buy, Rent and Pick up free; Borrow is in Browse's type filter), latest listings, open requests |
 | `/login`, `/register` | `AuthPage` | public; `?next=` follows between the two |
 | `/forgot-password`, `/unsubscribe` | `AccessPages.jsx` | public |
 | `/listings` | `browse/ListingsPage` | public: filters live in the address |
@@ -119,7 +119,7 @@ Screens use plain words, never API codes: a *need* is a **request** ("Post a req
 
 Screens use the design tokens in `src/styles/tokens.css` and the components in `src/components/ui/` (import them as `ui/index.js`: on Windows a bare `../ui` resolves to `Ui.jsx`). What is left of `src/style.css` styles the pickers, the offer panel, the notification list and the admin tables.
 
-- **Shell** (`components/shell/`): `AppShell` is the layout route around every page. It mounts the top bar, phone tab bar, footer, toast and offline notice once, and sets `data-page` so each page family can follow its artboard. Night, posting, admin and the sign-in screens draw their own header.
+- **Shell** (`components/shell/`): `AppShell` is the layout route around every page. It mounts the top bar, phone tab bar, footer, toast and offline notice once, and sets `data-page` so each page family can follow its artboard. Night, posting, admin and the sign-in screens draw their own header. Every screen has a way back to Home: the top bar's menu starts with Home on laptops, and on phones the listing and chat pages, which hide both bars, carry their own Home button. After posting a listing or a request the finished form is replaced in history, so Back returns to the page before posting; the listing's success message links to Home and Your posts, and its back arrow goes Home when the previous page would be the form or another site.
 - **Shared form controls** are skinned in `styles/forms.css`. Browser `confirm` and `prompt` are replaced by `ConfirmDialog` and `useDialogs`.
 - **Browse** (`pages/browse/`): a rail on desktop (collapsible), a bottom sheet below 1024 px that applies with one button. Counts come from `GET /listings/facets` and are left out if it cannot answer. Delayed controls read the address at the time they fire.
 - **Night Cravings** (`pages/night/`): a section of its own, not a dark mode. The header switch opens and closes it; `data-theme="night"` is set only while it is open. Only snack subcategories show (`utils/night.js`). The order is kept on the device and sends one enquiry per item, each with its own Idempotency-Key. Food courts come from `GET /food-courts`; `utils/foodCourts.js` works out what is open in India time.

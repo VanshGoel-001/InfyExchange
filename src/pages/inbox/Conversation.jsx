@@ -306,6 +306,8 @@ export default function Conversation({ id, enquiry, onChange }) {
       <section className="ib-chat" aria-label={`Chat with ${name}`}>
         <div className="ib-head">
           <Link className="ib-back" to="/inbox" aria-label="Back to Inbox"><Icon name="left" /></Link>
+          {/* Phones hide the top and tab bars in a chat (same phone-only style as the back arrow). */}
+          <Link className="ib-back" to="/" aria-label="Home"><Icon name="home" /></Link>
           {chat.other_avatar_url ? <img className="ib-av" src={chat.other_avatar_url} alt="" /> : <span className="ib-av" aria-hidden="true">{initialsOf(name)}</span>}
           <div className="ib-who">
             <b>{name}{chat.other_verified && <span className="ib-verified"><Icon name="shield" size={16} />Verified email</span>}</b>

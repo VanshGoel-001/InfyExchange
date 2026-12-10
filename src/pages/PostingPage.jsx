@@ -164,7 +164,8 @@ function PostListing() {
     v.images.forEach((file) => data.append('images', file));
     const created = await api.createListing(data, token, signal(), form.idempotencyKey());
     if (needsPhone) await refreshUser().catch(() => {});
-    navigate(`/listings/${created.id}`, { state: { notice: 'Your listing is live. Other trainees can now find it.' } });
+    // replace: the finished form leaves history, so Back (browser or phone) returns to the page before posting.
+    navigate(`/listings/${created.id}`, { replace: true, state: { notice: 'Your listing is live. Other trainees can now find it.' } });
   });
 
   // "Continue" checks only what is on this step.
@@ -377,7 +378,7 @@ function PostRequest() {
     );
     // Before leaving the page: a page change cancels reads that are still waiting.
     if (needsPhone) await refreshUser().catch(() => {});
-    navigate('/me/requests', { state: { notice: 'Your request is posted. Other trainees can now see it.' } });
+    navigate('/me/requests', { replace: true, state: { notice: 'Your request is posted. Other trainees can now see it.' } });
   });
 
   if (user.email_verified === false) {
