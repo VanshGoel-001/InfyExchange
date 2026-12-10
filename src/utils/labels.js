@@ -136,7 +136,9 @@ export const daysLeft = (iso) => {
 };
 
 // Words that read as a web address ("http", "www", "x.com"); names may not contain them.
-export const looksLikeLink = (text) => /\b(?:https?|ftp)\b|\bwww\b|\p{L}\.\p{L}{2,}/iu.test(text);
+// Two or more letters, a dot and two or more letters ("evil.ru"), or a lone letter, a dot and a common domain ending
+// ("x.com"). A lone initial before a dot is a name: "K.Ramesh", "S.R.Krishnan". Mirrors backend/app/utils/names.py.
+export const looksLikeLink = (text) => /\b(?:https?|ftp)\b|\bwww\b|\p{L}{2,}\.\p{L}{2,}|(?<!\p{L})\p{L}\.(?:com|net|org|in|io|co|me|app|dev|xyz|link|ly|info)\b/iu.test(text);
 
 // A name made safe to show: link-like words and anything but letters, spaces and . ' - are dropped.
 export const cleanName = (name) =>

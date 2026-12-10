@@ -28,19 +28,29 @@ export const LIMITS = {
 
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+// An id from a URL that can exist: 1..2147483647 in plain digits (backend/app/utils/ids.py). Anything else is "not found".
+export const isRecordId = (value) => /^[1-9][0-9]{0,9}$/.test(String(value ?? '')) && Number(value) <= 2_147_483_647;
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Letters (any script), spaces and . ' ’ - only, and nothing that looks like a link. Mirrors backend/app/utils/names.py.
 const personName = (value) => {
   const text = String(value ?? '').trim();
   if (!text) return '';
-  return /^[\p{L}\p{M} .'’-]+$/u.test(text) && !looksLikeLink(text) ? '' : "Use only letters, spaces and . ' - in your name.";
+  // ZWJ/ZWNJ shape Indic conjuncts (e.g. ksha, written with a ZWJ): allowed only between two letters or marks, as on the server.
+  const joined = text.replace(/(?<=[\p{L}\p{M}])[\u200c\u200d](?=[\p{L}\p{M}])/gu, '');
+  return /^[\p{L}\p{M} .'’-]+$/u.test(joined) && !looksLikeLink(text) ? '' : "Use only letters, spaces and . ' - in your name.";
 };
 
+// Spaces and invisible format characters (zero-width space, ZWJ/ZWNJ, BOM...) are not typed text: the ends are
+// cleaned and format characters never count towards a minimum. Mirrors backend/app/utils/text.py.
+export const cleanText = (value) => String(value ?? '').replace(/^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu, '');
+
 const length = (value, label, [min, max]) => {
-  const size = String(value ?? '').trim().length;
-  if (size === 0 && min > 0) return `Enter ${label}.`;
-  if (size < min) return `${label[0].toUpperCase()}${label.slice(1)} needs at least ${min} characters.`;
+  const size = cleanText(value).length;
+  const visible = cleanText(value).replace(/\p{Cf}/gu, '').length;
+  if (visible === 0 && min > 0) return `Enter ${label}.`;
+  if (visible < min) return `${label[0].toUpperCase()}${label.slice(1)} needs at least ${min} characters.`;
   if (size > max) return `${label[0].toUpperCase()}${label.slice(1)} can be at most ${max} characters (now ${size}).`;
   return '';
 };
@@ -79,8 +89,9 @@ const password = (value) => {
 };
 
 // Same rule as the server (backend/app/utils/phone.py): strip spaces, hyphens and a leading +91.
+// Only the ASCII space and hyphen: a tab, no-break space or look-alike hyphen is refused, not removed.
 export const normalizePhone = (value) => {
-  const text = String(value ?? '').replace(/[\s-]/g, '');
+  const text = String(value ?? '').replace(/[ -]/g, '');
   return text.startsWith('+91') ? text.slice(3) : text;
 };
 
@@ -89,8 +100,12 @@ const phone = (value) => {
   return /^[6-9][0-9]{9}$/.test(normalizePhone(value)) ? '' : 'Enter a valid 10-digit mobile number.';
 };
 
+// A real calendar day: 2023-02-29 does not survive a round trip through Date, and the server refuses it too.
+const realDate = (text) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`)) && new Date(`${text}T00:00:00Z`).toISOString().slice(0, 10) === text;
+
 const joiningDate = (value) => {
   if (!value) return 'Pick the date you joined Infosys.';
+  if (!realDate(value)) return 'Pick a real date.';
   return value > todayISO() ? 'The joining date cannot be in the future.' : '';
 };
 

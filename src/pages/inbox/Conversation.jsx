@@ -14,9 +14,9 @@ import { newKey } from '../../utils/idempotency';
 import {
   CLOSE_DEAL_VERBS, DECLINE_REPLIES, LISTING_STATUSES, formatDate, formatDateTime, formatPrice, hasChat, labelOf,
 } from '../../utils/labels';
-import { failureCopy } from '../../utils/messages';
+import { CHAT_GONE_MESSAGE, failureCopy } from '../../utils/messages';
 import { refreshUnread } from '../../utils/unread';
-import { LIMITS, validateReport } from '../../utils/validate';
+import { LIMITS, cleanText, validateReport } from '../../utils/validate';
 
 // How often the open chat asks for new messages. The tab pauses while hidden.
 const POLL_MS = 4000;
@@ -79,6 +79,8 @@ export default function Conversation({ id, enquiry, onChange }) {
   const [reporting, setReporting] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [sheet, setSheet] = useState(false);
+  // The enquiry no longer exists (404): polling stops for good and the chat says so.
+  const [gone, setGone] = useState(false);
   const lastId = useRef(0);
   // One key for the message in the box: retry resends the same message, so it cannot arrive twice.
   const sendKey = useRef(null);
@@ -103,8 +105,18 @@ export default function Conversation({ id, enquiry, onChange }) {
     }
   }, [id, token]);
 
+  // A 404 is final: asking again every few seconds cannot bring the enquiry back.
+  const endIfGone = (err) => {
+    if (err?.status !== 404) return false;
+    setGone(true);
+    onChange?.();
+    return true;
+  };
+
   useEffect(() => {
+    if (gone) return undefined;
     alive.current = true;
+    let timer = null;
     const tick = () => {
       // Skip a turn while the last one is still on its way.
       if (inFlight.current) return;
@@ -113,6 +125,10 @@ export default function Conversation({ id, enquiry, onChange }) {
         .then(() => refreshUnread())
         .catch((err) => {
           if (!alive.current || err?.name === 'AbortError') return;
+          if (endIfGone(err)) {
+            clearInterval(timer);
+            return;
+          }
           // Only the first load is fatal; a hiccup later keeps the conversation on screen.
           const failure = failureCopy(toFailure(err), 'generic');
           if (loaded.current) setPollError(failure.text);
@@ -121,13 +137,13 @@ export default function Conversation({ id, enquiry, onChange }) {
         .finally(() => { inFlight.current = false; });
     };
     tick();
-    const timer = setInterval(() => document.visibilityState === 'visible' && tick(), POLL_MS);
+    timer = setInterval(() => document.visibilityState === 'visible' && tick(), POLL_MS);
     return () => {
       alive.current = false;
       inFlight.current = false;
       clearInterval(timer);
     };
-  }, [poll, attempt]);
+  }, [poll, attempt, gone]);
 
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -145,7 +161,7 @@ export default function Conversation({ id, enquiry, onChange }) {
       await onChange?.();
       if (done) setNotice(done);
     } catch (err) {
-      setActionError(failureCopy(toFailure(err), 'generic').text);
+      if (!endIfGone(err)) setActionError(failureCopy(toFailure(err), 'generic').text);
     } finally {
       setBusy(false);
       setConfirm(null);
@@ -153,7 +169,7 @@ export default function Conversation({ id, enquiry, onChange }) {
   };
 
   const send = async () => {
-    const body = draft.trim();
+    const body = cleanText(draft); // a message of zero-width characters is empty, as on the server
     if (!body || sending) return;
     setSending(true);
     setActionError('');
@@ -166,11 +182,20 @@ export default function Conversation({ id, enquiry, onChange }) {
       await poll();
     } catch (err) {
       // The text stays in the box, so it is never lost; one line and a tap to try again.
-      setSendFailed(failureCopy(toFailure(err), 'chat'));
+      if (!endIfGone(err)) setSendFailed(failureCopy(toFailure(err), 'chat'));
     } finally {
       setSending(false);
     }
   };
+
+  if (gone) {
+    return (
+      <section className="ib-none">
+        <p role="status">{CHAT_GONE_MESSAGE}</p>
+        <Button variant="secondary" to="/inbox">Back to Inbox</Button>
+      </section>
+    );
+  }
 
   if (loadError) {
     return (
@@ -339,7 +364,7 @@ export default function Conversation({ id, enquiry, onChange }) {
               // While an input method is still composing a word, Enter belongs to it.
               onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } }}
             />
-            <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message"><Icon name="send" /><span>Send</span></button>
+            <button type="submit" disabled={sending || !cleanText(draft)} aria-label="Send message"><Icon name="send" /><span>Send</span></button>
           </form>
         ) : (
           <p className="ib-closed">{closedReason(chat)}</p>

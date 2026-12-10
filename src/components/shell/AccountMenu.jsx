@@ -28,7 +28,8 @@ export default function AccountMenu() {
 
   return (
     <div className="ix-menu-wrap" ref={box}>
-      <button ref={trigger} type="button" className="ix-avatar-btn" aria-label={`Account menu for ${user.name}`} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)}>
+      {/* The visible initials start the name, so "click SS" works for speech users (WCAG 2.5.3 label in name). */}
+      <button ref={trigger} type="button" className="ix-avatar-btn" aria-label={`${user.avatar_url ? '' : `${initialsOf(user.name)}, `}Account menu for ${user.name}`} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)}>
         <UserAvatar user={user} />
       </button>
       {open && (

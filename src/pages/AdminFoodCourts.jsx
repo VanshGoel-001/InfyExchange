@@ -109,7 +109,7 @@ export default function AdminFoodCourts() {
       )}
 
       {load.data && (
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Food courts table">
           <div className="table-head" style={{ '--cols': '1.4fr 2.4fr 1.2fr 1.2fr' }}>
             <span>Name</span><span>Monday · Saturday · Sunday</span><span>Right now</span><span />
           </div>

@@ -11,7 +11,7 @@ import { Badge, Banner, Button, Icon, MemberChip, PriceTag } from '../components
 import { categoryLabel, findCategory } from '../utils/categories';
 import { TYPE_TONE, timeAgo } from '../utils/listingView';
 import { CONDITIONS, LISTING_STATUSES, ROLES, formatDate, labelOf, parseTime } from '../utils/labels';
-import { LIMITS, normalizePhone, phoneProblem, validateInterest } from '../utils/validate';
+import { LIMITS, isRecordId, normalizePhone, phoneProblem, validateInterest } from '../utils/validate';
 import { toggleSaved, useSaved } from '../utils/saved';
 import { useAuth } from '../context/AuthContext';
 import { useForm } from '../hooks/useForm';
@@ -228,7 +228,8 @@ function ListingDetail({ id }) {
   const phone = useMediaQuery('(max-width: 639px)');
   const enquiry = useEnquiry(id);
   // Three different answers: still loading, the server says there is no such listing, or the request failed.
-  const load = useLoad(() => api.listing(id), [id]);
+  // An id that cannot exist (letters, 0, past the database's range) is not asked for: it is simply not found.
+  const load = useLoad(() => (isRecordId(id) ? api.listing(id) : Promise.resolve(null)), [id]);
   const item = load.status === 'ready' ? load.data : null;
 
   useEffect(() => {
@@ -245,7 +246,7 @@ function ListingDetail({ id }) {
   }
 
   if (!item) {
-    const gone = load.error?.kind === 'notfound';
+    const gone = !isRecordId(id) || load.error?.kind === 'notfound';
     return (
       <main className="ld">
         {gone ? (
