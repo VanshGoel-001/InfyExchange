@@ -95,7 +95,7 @@ The GitHub variables and secrets listed in the [Configuration Reference](Configu
 
 ## Releasing
 
-1. Push to the deploy branch. CI runs; Cloud Build and Cloudflare Pages deploy on their own, with no approval step.
+1. Open a pull request into the deploy branch (a GitHub ruleset refuses direct pushes and requires the CI checks), with an issue it closes; see the change workflow in `CLAUDE.md`. Merge it with a rebase merge. On the merge, Cloud Build and Cloudflare Pages deploy on their own, with no further approval step.
 2. Check the new Cloud Run revision is Ready and `/health` returns 200, then run the **Live API contract** workflow (or `python scripts/security/openapi_diff.py --live <api-origin>`): `/health` stays 200 on an old revision, so it cannot tell you the new one is serving.
 3. Check the Pages deployment finished.
 4. Smoke test from the Pages origin: register/login, create a listing with an image, send and accept an interest, reveal contact, and (with an admin) open `/admin`. Confirm `/docs` returns 404 on the API and that CORS rejects another origin. Use synthetic accounts and data.
