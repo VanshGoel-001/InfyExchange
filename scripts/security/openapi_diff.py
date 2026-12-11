@@ -106,6 +106,7 @@ def probe(base, method, path):
     data = b"{}" if method in ("POST", "PUT", "PATCH") else None
     req = urllib.request.Request(url, data=data, method=method, headers={"Content-Type": "application/json"})
     # Cloud Run occasionally drops a connection (seen while traffic moved revisions): retry once, then report status 0.
+    reason = None
     for attempt in (1, 2):
         try:
             with urllib.request.urlopen(req, timeout=20) as r:  # nosec B310 - URL is the API base given on the command line
@@ -113,9 +114,10 @@ def probe(base, method, path):
         except urllib.error.HTTPError as e:
             return e.code, e.read(300).decode("utf-8", "replace")
         except OSError as e:  # URLError, RemoteDisconnected, resets and timeouts are all OSError; HTTPError is caught above
-            if attempt == 2:
-                return 0, f"unreachable: {getattr(e, 'reason', e)}"
-            time.sleep(2)
+            reason = getattr(e, "reason", e)
+            if attempt == 1:
+                time.sleep(2)
+    return 0, f"unreachable: {reason}"
 
 
 def check_live(base, calls, send=probe):
