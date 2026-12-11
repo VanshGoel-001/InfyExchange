@@ -135,7 +135,9 @@ export async function request(path, { token, body, headers, withTotal, keep, ...
         // 400/422 is never something the person typed (a page asking for what the server does not understand), so
         // it gets the plain "couldn't load" line, not the server's technical text.
         const badRead = isRead && (response.status === 400 || response.status === 422);
-        const failure = new ApiError(message, response.status, data, fields, { ref, kind: wrongCredentials ? 'invalid' : badRead ? 'other' : undefined });
+        // A 403 there is a deactivated account: the server's line says so, where "No access." would not (#117).
+        const refusedAccount = response.status === 403 && CREDENTIAL_PATHS.includes(path);
+        const failure = new ApiError(message, response.status, data, fields, { ref, kind: wrongCredentials || refusedAccount ? 'invalid' : badRead ? 'other' : undefined });
         // A server fault is worth one more try for a read; everything else is final.
         if (failure.kind === 'server' && attempt < maxRetries) {
           await sleep(600 * 2 ** attempt);

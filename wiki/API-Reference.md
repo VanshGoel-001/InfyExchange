@@ -9,7 +9,7 @@ Interactive docs: `/docs` (Swagger UI), `/redoc`, `/openapi.json` – **availabl
 | Topic | Behaviour |
 | --- | --- |
 | Auth | `Authorization: Bearer <JWT>`. Obtain a token from `POST /api/auth/login`. Missing header → `403`/`401` from `HTTPBearer`; invalid/expired token → `401 Invalid or expired token`. |
-| Deactivated user | Any protected call returns `403 Account is deactivated. Contact an administrator.` (the login endpoint itself still issues a token – see [Known Limitations](Known-Limitations-and-Gaps.md)). |
+| Deactivated user | Any protected call returns `403 Account is deactivated. Contact an administrator.` Log in and Google sign-in refuse with the same `403` and issue no token; log in says so only after the password matched (a wrong password still gets the plain `401`), and the login form shows that line as it is. |
 | Admin | Routes under `/api/admin` require `is_admin`; otherwise `403 Administrative privileges required.` |
 | Content type | JSON bodies, except `POST /api/listings` which is `multipart/form-data`. |
 | Validation errors | `422` with `{"detail": "<msg>"}` for one error or `{"detail": ["field: msg", ...]}` for several. |
